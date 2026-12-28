@@ -1,0 +1,93 @@
+/* Farben kommen von der Autobahn: Wegweiserblau, Weiß, Warnrot, Fahrbahngelb */
+:root{color-scheme:dark;--blau:#0a4c9c;--blau2:#0d5fc2;--weiss:#fff;--rot:#d3151c;--gelb:#ffc21a;--gruen:#1f9d57;--grund:rgba(9,13,19,.80);--linie:rgba(255,255,255,.16);--leise:#aeb9c7;
+ --o:env(safe-area-inset-top,0px);--u:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--rand:clamp(10px,1.8vw,24px)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#0b1017;color:var(--weiss);font:500 16px/1.35 "Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#bild{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#ui{position:fixed;inset:0;pointer-events:none}
+#ui button,#ui input,#ui .fang{pointer-events:auto}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gelb);outline-offset:2px}
+h1,h2,h3{font-weight:800;line-height:1.02;text-wrap:balance}
+.zahl{font-variant-numeric:tabular-nums}
+/* Laden */
+#laden{position:fixed;inset:0;display:grid;place-items:center;background:#0a4c9c;transition:opacity .6s;z-index:9}
+#laden.weg{opacity:0;pointer-events:none}
+.ladebox{width:min(440px,84vw);border:4px solid #fff;border-radius:18px;padding:26px 28px;background:#0a4c9c}
+.ladebox h1{font-size:52px}.ladebox p{margin-top:10px;font-size:18px}
+.balken{height:10px;border-radius:5px;background:rgba(255,255,255,.25);margin-top:18px;overflow:hidden}.balken i{display:block;height:100%;width:3%;background:#fff;border-radius:5px;transition:width .25s}
+/* Anzeigen während der Fahrt */
+.hud{position:absolute;inset:0;transition:opacity .3s}
+.weg{opacity:0!important;pointer-events:none!important;visibility:hidden}
+.ol{position:absolute;left:calc(var(--rand) + var(--l));top:calc(var(--rand) + var(--o));display:grid;gap:8px;justify-items:start}
+.or{position:absolute;right:calc(var(--rand) + var(--r));top:calc(var(--rand) + var(--o));display:grid;gap:6px;justify-items:end;text-align:right}
+.schild{background:var(--blau);border:2.5px solid #fff;border-radius:9px;box-shadow:0 2px 10px rgba(0,0,0,.35);padding:7px 11px;font-weight:600}
+.weg-schild{display:flex;align-items:center;gap:10px;font-size:19px}
+.nr{display:inline-block;background:var(--blau);color:#fff;font-weight:700;padding:.06em .62em;clip-path:polygon(.36em 0,calc(100% - .36em) 0,100% 50%,calc(100% - .36em) 100%,.36em 100%,0 50%);box-shadow:none}
+.schild .nr,.nr.w{background:#fff;color:var(--blau)}
+.kreuz{min-width:216px;max-width:300px;transition:transform .25s,opacity .25s}
+.kreuz .oben{display:flex;justify-content:space-between;gap:14px;font-size:16px}
+.kreuz .ziel{display:flex;align-items:center;gap:9px;margin-top:5px;font-size:20px;font-weight:700}
+.kreuz .ziel svg{width:26px;height:26px;flex:none}
+.kreuz.jetzt{background:var(--rot)}.kreuz.jetzt .nr{color:var(--rot)}
+.geld{font-size:34px;font-weight:800;line-height:1;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.neben{font-size:17px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.sterne{display:flex;gap:5px}.sterne i{width:24px;height:13px;border-radius:7px 7px 3px 3px;background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35)}
+.sterne i.an{background:#1c6bff;box-shadow:0 0 12px #2b7bff,inset 0 0 0 1.5px #a9caff}.sterne.ruhe i.an{background:#5d7596;box-shadow:inset 0 0 0 1.5px #a9b9cc}
+.mitte{position:absolute;left:50%;top:24%;transform:translateX(-50%);width:min(560px,92vw);display:grid;gap:8px;justify-items:center;text-align:center}
+.meldung{border-radius:10px;padding:9px 20px 10px;background:var(--grund);animation:rein .28s cubic-bezier(.2,1.4,.4,1);max-width:100%}
+.meldung b{display:block;font-size:clamp(21px,2.6vw,30px);font-weight:800;line-height:1.08}.meldung span{font-size:17px}
+.meldung.rot{background:rgba(196,16,24,.92)}.meldung.gruen{background:rgba(20,120,66,.92)}.meldung.blau{background:rgba(10,76,156,.92)}.meldung.gelb{background:rgba(255,194,26,.95);color:#111}
+.pop{font-size:clamp(19px,2.2vw,26px);font-weight:800;color:var(--gelb);text-shadow:0 2px 8px rgba(0,0,0,.8);animation:hoch 1.15s forwards}
+@keyframes rein{from{transform:translateY(-14px) scale(.94);opacity:0}}@keyframes hoch{0%{transform:translateY(12px);opacity:0}15%{transform:none;opacity:1}70%{opacity:1}to{transform:translateY(-26px);opacity:0}}
+.tacho{position:absolute;right:calc(var(--rand) + var(--r));bottom:calc(var(--rand) + var(--u));width:clamp(170px,19vw,250px);aspect-ratio:1}
+.karte{position:absolute;left:calc(var(--rand) + var(--l));bottom:calc(var(--rand) + var(--u));width:clamp(130px,15vw,196px);aspect-ratio:1;border-radius:12px;overflow:hidden;border:2px solid rgba(255,255,255,.55);background:#10202a}
+.karte canvas,.tacho canvas{width:100%;height:100%;display:block}
+.fest{position:absolute;left:50%;bottom:calc(12% + var(--u));transform:translateX(-50%);width:min(340px,62vw);text-align:center;font-weight:800;font-size:19px;text-shadow:0 1px 6px #000;transition:opacity .2s}
+.fest div{height:12px;border-radius:6px;background:rgba(0,0,0,.55);margin-top:5px;overflow:hidden;border:1.5px solid rgba(255,255,255,.6)}.fest i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1c6bff,var(--rot))}
+.eff{display:flex;gap:7px}.eff div{width:44px;height:44px;border-radius:50%;padding:4px;background:conic-gradient(#fff var(--p),rgba(255,255,255,.2) 0)}.eff canvas{width:100%;height:100%;display:block}
+.warn{position:absolute;top:0;bottom:0;width:26vw;opacity:0}.warn.li{left:0;background:linear-gradient(90deg,rgba(28,107,255,.75),transparent)}.warn.re{right:0;background:linear-gradient(-90deg,rgba(28,107,255,.75),transparent)}.warn.an{animation:zuck .62s}
+@keyframes zuck{0%,40%,80%{opacity:1}20%,60%,to{opacity:0}}
+.blitz{position:absolute;inset:0;background:#fff;opacity:0}
+.knopf{width:46px;height:46px;border-radius:10px;background:var(--grund);border:1.5px solid var(--linie);display:grid;place-items:center}.knopf svg{width:24px;height:24px}
+.touch{position:absolute;inset:auto 0 0 0;display:none}
+.handy .touch{display:block}.touch button{position:absolute;bottom:calc(20px + var(--u));width:92px;height:92px;border-radius:50%;border:2.5px solid rgba(255,255,255,.65);background:rgba(9,13,19,.45);font-weight:700;font-size:17px;touch-action:none}
+.touch button.an{background:rgba(255,255,255,.35)}.touch .br{left:calc(18px + var(--l))}.touch .ni{right:calc(18px + var(--r))}
+.handy .karte{bottom:auto;top:calc(var(--rand) + var(--o) + 128px);width:104px}.handy .tacho{bottom:calc(126px + var(--u));width:150px}
+.handy .fest{bottom:calc(140px + var(--u))}
+/* Menüs */
+.seite{position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(var(--rand) + var(--o)) calc(var(--rand) + var(--r)) calc(var(--rand) + var(--u)) calc(var(--rand) + var(--l));animation:auf .35s}
+@keyframes auf{from{opacity:0}}
+.start{justify-content:space-between;background:linear-gradient(90deg,rgba(6,10,16,.72),rgba(6,10,16,.25) 46%,transparent 62%)}
+.titel{font-size:clamp(54px,9.5vw,128px);letter-spacing:-.02em;line-height:.86;font-weight:800}
+.unter{font-size:clamp(18px,1.8vw,24px);max-width:22em;margin-top:14px;color:#dfe7f0}
+.reihe{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.kn{min-height:50px;padding:9px 20px;border-radius:10px;font-size:20px;font-weight:700;background:var(--grund);border:1.5px solid var(--linie);transition:background .15s,transform .1s}
+.kn:hover{background:rgba(30,42,58,.92)}.kn:active{transform:scale(.97)}.kn[disabled]{opacity:.45;cursor:default}
+.kn.gross{background:var(--blau2);border:3px solid #fff;font-size:clamp(24px,2.6vw,34px);font-weight:800;padding:12px 34px}.kn.gross:hover{background:#1470dd}
+.kn.kauf{background:var(--gruen);border-color:#8fe0b1}.kn.kauf:hover{background:#26b566}
+.streckenwahl{text-align:left;display:flex;gap:12px;align-items:center}.streckenwahl small{display:block;font-size:15px;color:var(--leise);font-weight:500}
+.auftraege{display:grid;gap:7px;width:min(400px,100%);margin-top:20px}.auftraege div{display:flex;justify-content:space-between;gap:14px;font-size:17px;padding-bottom:6px;border-bottom:1px solid var(--linie)}.auftraege b{color:var(--gelb);white-space:nowrap}
+.kopf{display:flex;justify-content:space-between;align-items:center;gap:14px}.kopf h2{font-size:clamp(28px,3.4vw,42px)}
+.tafelbox{background:var(--grund);border-radius:14px;padding:18px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.garage{background:linear-gradient(0deg,rgba(6,10,16,.55),transparent 40%)}
+.garage .unten{margin-top:auto;display:grid;grid-template-columns:minmax(270px,360px) 1fr minmax(290px,390px);gap:14px;align-items:end}
+.wahl{display:flex;align-items:center;gap:10px;justify-content:center}.wahl .punkte{display:flex;gap:7px}.wahl .punkte i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.35)}.wahl .punkte i.an{background:#fff}.wahl .punkte i.mein{box-shadow:0 0 0 2px var(--gruen)}
+.daten{display:grid;grid-template-columns:auto 1fr auto;gap:7px 12px;align-items:center;margin-top:12px;font-size:16px}.daten em{font-style:normal;color:var(--leise)}.daten .b{height:7px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}.daten .b i{display:block;height:100%;background:#fff;border-radius:4px}
+.farben{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.farben button{width:34px;height:34px;border-radius:50%;border:2.5px solid rgba(255,255,255,.35)}.farben button.an{border-color:#fff;box-shadow:0 0 0 3px var(--blau2)}
+.teil{display:grid;grid-template-columns:1fr auto;gap:3px 12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--linie)}.teil:last-child{border:0}.teil b{font-size:18px}.teil small{color:var(--leise);font-size:14.5px;display:block}.teil .kn{min-height:44px;font-size:17px;padding:6px 13px;min-width:104px}.stufen{display:flex;gap:4px;margin-top:5px}.stufen i{width:26px;height:5px;border-radius:3px;background:rgba(255,255,255,.2)}.stufen i.an{background:var(--gelb)}
+.kartenseite{background:#0c1822}.kartenseite canvas{flex:1;min-height:0;width:100%;touch-action:none;pointer-events:auto;cursor:pointer}
+.fenster{position:absolute;inset:0;display:grid;place-items:center;background:rgba(6,10,16,.62);padding:16px;pointer-events:auto}
+.fenster .tafelbox{width:min(620px,100%);max-height:100%;overflow:auto;pointer-events:auto;user-select:text;-webkit-overflow-scrolling:touch}
+.fenster h2{font-size:clamp(30px,4.2vw,46px)}
+.werte{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px 18px;margin:16px 0}.werte div b{display:block;font-size:28px;line-height:1.05}.werte div{color:var(--leise)}.werte b{color:#fff}
+.foto{width:100%;border-radius:8px;display:block;margin:12px 0 0}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--linie)}.opt>span{font-size:19px;font-weight:600}
+.gruppe{display:flex;border:1.5px solid var(--linie);border-radius:9px;overflow:hidden}.gruppe button{min-height:44px;padding:6px 14px;font-weight:600}.gruppe button+button{border-left:1.5px solid var(--linie)}.gruppe button.an{background:var(--blau2)}
+.quellen{font-size:15px;line-height:1.5}.quellen a{color:#8fc1ff;pointer-events:auto}.quellen p{margin-top:8px}
+.tasten{display:flex;gap:8px 22px;flex-wrap:wrap;font-size:16px;color:#dfe7f0}.tasten kbd{font:700 14px "Barlow Semi Condensed",Arial;border:1.5px solid rgba(255,255,255,.5);border-radius:5px;padding:1px 7px;margin-right:5px}
+.handy .tasten{display:none}
+@media(max-width:900px){.garage .unten{grid-template-columns:1fr 1fr}.garage .wahl{grid-column:1/-1;order:-1}}
+@media(max-width:620px){.garage .unten{grid-template-columns:1fr;gap:8px;overflow:auto;max-height:62%}.tafelbox{padding:13px}.start{background:linear-gradient(180deg,rgba(6,10,16,.6),transparent 38%,transparent 55%,rgba(6,10,16,.72))}.auftraege{display:none}.kreuz{min-width:170px;max-width:210px}.kreuz .ziel{font-size:17px}.geld{font-size:28px}.mitte{top:27%}.weg-schild{font-size:16px}}
+@media(max-height:520px){.auftraege{display:none}.titel{font-size:54px}.unter{display:none}.mitte{top:20%}.handy .tacho{width:120px;bottom:118px}.handy .karte{width:88px;top:calc(var(--o) + 118px)}.garage .unten{max-height:78%;overflow:auto}}
+@media(prefers-reduced-motion:reduce){.meldung,.pop,.seite{animation-duration:.01s}.pop{animation:hoch 1.15s forwards}}
