@@ -12,12 +12,13 @@ import {UI} from './ui.js';
 import {held,holen} from './wagen.js';
 import {AUTOS,FARBEN,AUFTRAEGE,werte} from './katalog.js';
 import {EDGES} from '../data/netz.js';
+import {pruefe} from './stand.js';
 import {LANES,geo} from './strecke.js';
 import {clamp,lerp,damp,smooth} from './util.js';
 
 const KEY='linkespur1',q=new URLSearchParams(location.search);
 const stand0=()=>({geld:0,auto:'golf2',besitz:{golf2:{farbe:0,up:{}}},best:{euro:0,km:0},bahnen:[],fertig:[],start:{i:EDGES.findIndex(e=>e.r==='A 9'&&e.a==='Bayr')>=0?EDGES.findIndex(e=>e.r==='A 9'&&e.a==='Bayr'):0,dir:1},cfg:{}});
-let sp=stand0();try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.besitz){sp={...sp,...s};if(!EDGES[sp.start.i])sp.start=stand0().start}}catch(e){}
+let sp=stand0();try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.besitz)sp={...sp,cfg:s.cfg||{},...pruefe(s)}}catch(e){}
 const mobil=matchMedia('(pointer:coarse)').matches&&!matchMedia('(pointer:fine)').matches;
 const canvas=document.getElementById('bild');
 const R=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.NoToneMapping;R.info.autoReset=false;
@@ -47,7 +48,7 @@ class App{
   async setzeAuto(k){this.soll=k;const h=await this.wagenHolen(k);if(this.soll!==k)return;if(this.held&&this.held!==h)this.sc.remove(this.held.g);this.held=h;this.sc.add(h.g);this.lack(k);if(this.S)this.S.auto=h}
   lack(k){const h=this.wagen[k];if(!h)return;const a=AUTOS.find(x=>x.k===k),m=sp.besitz[k],f=m?FARBEN[m.farbe]:{c:a.farbe,f:a.fin};h.u.uPaint.value.set(f.c);h.u.uFin.value.set(...f.f)}
   /* ---------- Ablauf ---------- */
-  neuStart(){const g=sp.start,e=EDGES[g.i],arc={e,dir:g.dir,to:g.dir>0?e.b:e.a};const S=this.S;S.setup(arc,.05,werte(sp.auto,sp.besitz[sp.auto].up),this.held);S.aktiv=false;S.p.d=S.p.t.x=1.9;S.p.lane=1;S.leer=true;S.vk=[];this.fotoBild=null;this.fotoKmh=0;this.weiterN=0;this.lauf='menu'}
+  neuStart(){const g=sp.start,e=EDGES[g.i],arc={e,dir:g.dir,to:g.dir>0?e.b:e.a};const S=this.S;S.setup(arc,.05,werte(sp.auto,sp.besitz[sp.auto].up),this.held);S.aktiv=false;S.p.d=S.p.t.x=1.9;S.p.lane=1;S.leer=true;S.vk=[];this.fotoBild=null;this.fotoKmh=0;this.weiterN=0;this.schonGut=0;this.lauf='menu'}
   szene(a,k){const hoch=innerWidth<innerHeight;const schmal=innerWidth<900;if(this.lauf!=='menu')this.neuStart();this.S.orbit=a==='start'?{a:hoch?.62:.66,r:hoch?13.5:7.2,h:1.15,x:hoch?0:1.7,y:hoch?.7:.8,fov:hoch?46:36,dreh:.06}:{a:2.5,r:hoch?14:schmal?8.2:7.0,h:1.5,x:0,y:hoch?-1.6:.2,fov:hoch?50:38,dreh:0,rund:.16};this.orbitT=0;this.setzeAuto(k||sp.auto)}
   async losfahren(){this.ui.zeig(null);this.klang.start();await this.setzeAuto(sp.auto);this.neuStart();const S=this.S;S.orbit=null;S.leer=false;S.p.d=S.p.t.x=LANES[1];S.p.lane=1;S.fuelle(true);S.start();this.lauf='fahrt';this.gespielt=new Set([S.leg.arc.e.r]);const a=AUTOS.find(x=>x.k===sp.auto);this.klang.motor(a.zyl);this.I.links=this.I.rechts=0;this.I.auto=cfg.autogas;if(!sp.gefahren){sp.gefahren=1;setTimeout(()=>this.ui.melde(mobil?'Wischen = Spur wechseln':'A und D = Spur wechseln',mobil?'Gas kommt von allein. Zum Abbiegen ganz nach rechts.':'W Gas, S Bremse, Leertaste Nitro. Zum Abbiegen ganz nach rechts.','blau'),3000)}}
   pause(an){if(this.lauf!=='fahrt'&&this.lauf!=='pause')return;this.lauf=an?'pause':'fahrt';if(an)this.ui.pausiert();else this.ui.zuFenster();this.loslassen()}
@@ -58,16 +59,20 @@ class App{
   schluss(S){const e=this.abrechnen();this.lauf='ende';this.ui.ende(S,{...e,foto:this.fotoBild,weiter:this.weiterN<2?1000*Math.pow(3,this.weiterN):0})}
   weiter(p){sp.geld-=p;this.weiterN++;this.speichern();const S=this.S;S.ende=null;S.ts=1;S.fest=0;Object.assign(S.p,{hp:Math.max(2,S.p.hpMax-1),inv:3.5,v:30,yaw:0,nitro:1,platt:0,vd:0});S.p.lane=clamp(S.spur(S.p.d),...S.R.lanes(S.p.s));S.p.t.x=S.p.d;S.p.t.v=0;S.pol=[];S.ruhe=4;S.vk=S.vk.filter(o=>o.s<S.p.s-20||o.s>S.p.s+90);this.lauf='fahrt';this.ui.hud.classList.remove('weg');this.loslassen()}
   speichern(){try{localStorage.setItem(KEY,JSON.stringify(sp))}catch(e){}}
+  laden(s){Object.assign(sp,s);this.speichern();this.neuStart();this.ui.startbild()}
+  // Beute auch dann sichern, wenn der Tab mitten in der Flucht zugeht
+  sichern(){const S=this.S;if((this.lauf!=='fahrt'&&this.lauf!=='pause')||!S.aktiv)return this.speichern();sp.geld+=Math.round(S.euro-(this.schonGut||0));this.schonGut=S.euro;sp.bahnen=[...new Set([...sp.bahnen,...S.stat.bahnen])];const alt=sp.best;if(S.euro>alt.euro&&S.euro>200)sp.best={euro:Math.round(S.euro),km:S.km};this.speichern();sp.best=alt}
+  tagNacht(){cfg.zeit=this.uhr>19.5||this.uhr<5.5?'tag':'nacht';this.speichern();this.anwenden('zeit');this.ui.melde(cfg.zeit==='tag'?'Tag':'Nacht','','blau')}
   grafikNeu(){return cfg.grafik!==stufe}
   anwenden(k){if(k==='musik')this.klang.mus=cfg.musik;if(k==='ton')this.klang.vol=cfg.ton;if(k==='autogas')this.I.auto=cfg.autogas;if(k==='zeit'&&cfg.zeit!=='lauf'){this.uhr=zeiten[cfg.zeit];this.himmel(0,true)}if(k==='wetter'){this.wetterT=0}}
   klick(){this.klang.fx('klick')}jubel(){this.klang.fx('item')}
   loslassen(){const I=this.I;I.gas=I.brems=I.nitro=I.tB=I.tN=false;I.x=0;I.links=I.rechts=0;this.tasten?.clear();this.klang.gear=1}
   /* ---------- Eingabe ---------- */
   eingabe(){const I=this.I,T=this.tasten=new Set();const lenk=()=>{I.x=(T.has('KeyD')||T.has('ArrowRight')?1:0)-(T.has('KeyA')||T.has('ArrowLeft')?1:0)};
-    addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const c=e.code;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(c))e.preventDefault();if(c==='KeyP'||c==='Escape'){if(!e.repeat){if(this.lauf==='pause')this.pause(false);else this.pause(true)}return}
+    addEventListener('keydown',e=>{if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;const c=e.code;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(c))e.preventDefault();if(c==='KeyP'||c==='Escape'){if(!e.repeat){if(this.lauf==='pause')this.pause(false);else this.pause(true)}return}
       if(this.lauf!=='fahrt'){if((c==='Enter'||c==='Space')&&!e.repeat&&document.activeElement===document.body){if(this.lauf==='ende'){this.ui.zuFenster();this.losfahren()}else if(this.lauf==='menu'&&!this.ui.f&&this.ui.seite)this.losfahren()}return}
-      if(c==='KeyC'&&!e.repeat)this.kamera();if(c==='KeyH'&&!e.repeat)this.klang.fx('hupe');if(!e.repeat){if(c==='KeyA'||c==='ArrowLeft'){I.links++;this.haltT=.30}if(c==='KeyD'||c==='ArrowRight'){I.rechts++;this.haltT=.30}}T.add(c);lenk()});
-    addEventListener('keyup',e=>{T.delete(e.code);lenk()});addEventListener('blur',()=>{T.clear();lenk();if(this.lauf==='fahrt'&&!this.S.ende)this.pause(true)});document.addEventListener('visibilitychange',()=>{if(document.hidden&&this.lauf==='fahrt'&&!this.S.ende)this.pause(true)});
+      if(c==='KeyC'&&!e.repeat)this.kamera();if(c==='KeyN'&&!e.repeat)this.tagNacht();if(c==='KeyH'&&!e.repeat)this.klang.fx('hupe');if(!e.repeat){if(c==='KeyA'||c==='ArrowLeft'){I.links++;this.haltT=.30}if(c==='KeyD'||c==='ArrowRight'){I.rechts++;this.haltT=.30}}T.add(c);lenk()});
+    addEventListener('keyup',e=>{T.delete(e.code);lenk()});addEventListener('blur',()=>{T.clear();lenk();if(this.lauf==='fahrt'&&!this.S.ende)this.pause(true)});addEventListener('pagehide',()=>this.sichern());document.addEventListener('visibilitychange',()=>{if(document.hidden)this.sichern();if(document.hidden&&this.lauf==='fahrt'&&!this.S.ende)this.pause(true)});
     // Wischen
     const F=new Map();canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;if(!mobil)this.ui.handy(true);this.I.auto=true;F.set(e.pointerId,{x:e.clientX,y:e.clientY});try{canvas.setPointerCapture(e.pointerId)}catch(_){}});
     canvas.addEventListener('pointermove',e=>{const f=F.get(e.pointerId);if(!f||this.lauf!=='fahrt')return;const dx=e.clientX-f.x,dy=e.clientY-f.y,w=Math.max(26,Math.min(innerWidth,innerHeight)*.075);if(Math.abs(dx)>w&&Math.abs(dx)>Math.abs(dy)){dx>0?I.rechts++:I.links++;f.x=e.clientX;f.y=e.clientY}else if(dy<-w*1.5&&Math.abs(dy)>Math.abs(dx)){this.nitroT=1.6;f.y=e.clientY;f.x=e.clientX}else if(dy>w*1.3&&dy>Math.abs(dx))f.br=true});

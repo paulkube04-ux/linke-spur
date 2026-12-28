@@ -10,9 +10,14 @@ Browserspiel: Flucht vor der Polizei auf dem deutschen Autobahnnetz. Es läuft o
 | W / S | Gas / Bremse |
 | Leertaste | Nitro |
 | C | Kamera |
+| N | Tag / Nacht |
 | P | Pause |
 
 Am Handy wischst du nach links oder rechts, Gas kommt von allein.
+
+## Spielstand
+
+Das Spiel speichert automatisch im Browser. Unter „Spielstand“ auf dem Startbild erzeugst du einen Code, mit dem du deinen Fortschritt auf ein anderes Gerät mitnimmst.
 
 ## Lokal starten
 

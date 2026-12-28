@@ -91,3 +91,7 @@ h1,h2,h3{font-weight:800;line-height:1.02;text-wrap:balance}
 @media(max-width:620px){.garage .unten{grid-template-columns:1fr;gap:8px;overflow:auto;max-height:62%}.tafelbox{padding:13px}.start{background:linear-gradient(180deg,rgba(6,10,16,.6),transparent 38%,transparent 55%,rgba(6,10,16,.72))}.auftraege{display:none}.kreuz{min-width:170px;max-width:210px}.kreuz .ziel{font-size:17px}.geld{font-size:28px}.mitte{top:27%}.weg-schild{font-size:16px}}
 @media(max-height:520px){.auftraege{display:none}.titel{font-size:54px}.unter{display:none}.mitte{top:20%}.handy .tacho{width:120px;bottom:118px}.handy .karte{width:88px;top:calc(var(--o) + 118px)}.garage .unten{max-height:78%;overflow:auto}}
 @media(prefers-reduced-motion:reduce){.meldung,.pop,.seite{animation-duration:.01s}.pop{animation:hoch 1.15s forwards}}
+
+.zeitwahl{border:0;padding:0;justify-content:flex-start}.zeitwahl .gruppe{background:var(--grund)}.fenster .zeitwahl{margin-bottom:16px}
+.code{width:100%;margin:12px 0;padding:11px;border-radius:9px;border:1.5px solid var(--linie);background:rgba(0,0,0,.35);color:#fff;font:16px/1.35 ui-monospace,Menlo,Consolas,monospace;resize:vertical;word-break:break-all;user-select:text;-webkit-user-select:text}
+.standkurz{font-weight:700;margin-top:8px}.standinfo{min-height:1.4em;margin-top:10px;color:var(--leise)}.standinfo.gut{color:#8fe0b1}.standinfo.schlecht{color:#ff9d9d}
