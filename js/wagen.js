@@ -1,6 +1,6 @@
 // Lädt die echten Fahrzeugmodelle und baut daraus Karosserie, Glas, Leuchten und Räder
 import * as THREE from 'three';
-import {withFog} from './stoffe.js';
+import {withFog,GLANZ} from './stoffe.js';
 import {canvas} from './util.js';
 
 const ab=s=>{const b=atob(s),n=b.length,a=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=b.charCodeAt(i);return a.buffer};
@@ -26,7 +26,7 @@ export function lackMaterial(u){const m=new THREE.MeshPhysicalMaterial({clearcoa
       #endif
       diffuseColor.rgb*=smoothstep(.10,.42,vLoc.y)*.55+.45;`)
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=uFin.y;').replace('#include <metalnessmap_fragment>','float metalnessFactor=uFin.x;')
-    .replace('#include <opaque_fragment>',glanz('smoothstep(.12,.4,vLoc.y)'))};
+    .replace('#include <opaque_fragment>',glanz('smoothstep(.12,.4,vLoc.y)')).replace('#include <dithering_fragment>',GLANZ('.8'))};
   m.customProgramCacheKey=()=>'held-lack'+!!m.map;return withFog(m)}
 export function teileMaterial(u,rad){const m=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide});
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);ort(s);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aRM;attribute float aLi;varying vec3 vRL;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRL=vec3(aRM,aLi);');

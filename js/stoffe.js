@@ -54,7 +54,8 @@ export function skyMaterial(){return new THREE.ShaderMaterial({uniforms:U,side:T
 
 const FOG=`float fogF(vec3 wp){float d=length(wp-cameraPosition);return 1.-exp(-pow(d*uFogD,1.5));}`;
 // Sonnenlicht wird unter Wolken gedämpft
-const LFB=THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );','getDirectionalLightInfo( directionalLight, directLight );\n directLight.color*=1.-uWP.w*decke(uWN,vFW.xz*.001+uSun.xz*(1.7/max(uSun.y,.18)),uWP.z);');
+const LFB=THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );','getDirectionalLightInfo( directionalLight, directLight );\n directLight.color*=1.-uWP.w*decke(uWN,vFW.xz*.001+uSun.xz*(1.7/max(uSun.y,.18)),uWP.z);')
+ .replace(/RE_Direct\( directLight/g,'if(directLight.visible)RE_Direct( directLight');
 export function withFog(mat){ // eigener Nebel, passend zum Himmel
   const old=mat.onBeforeCompile;mat.onBeforeCompile=(s,r)=>{old&&old.call(mat,s,r);s.uniforms.uFogC=U.uFogC;s.uniforms.uFogD=U.uFogD;s.uniforms.uSun=U.uSun;s.uniforms.uGlow=U.uGlow;s.uniforms.uWN=U.uNoise;s.uniforms.uWP=U.uWP;
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vFW;').replace('#include <project_vertex>',`#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvFW=(modelMatrix*q).xyz;}`);
@@ -147,8 +148,11 @@ export function weltMaterial(m){const old=m.onBeforeCompile;m.onBeforeCompile=s=
  diffuseColor.rgb*=mix(1.,fl*(1.+.22*t.z*na),be)*mix(1.,.80,uWet*be);
  diffuseColor.rgb*=mix(1.,.86+.28*g.g,vRM.y);
  gT=(oben?vec3(t.x,0.,t.y):tu*t.x+vec3(0.,t.y,0.))*be*na*.45;}`)
-    .replace('#include <normal_fragment_maps>',`normal=normalize(normal+(viewMatrix*vec4(gT,0.)).xyz);`)};
+    .replace('#include <normal_fragment_maps>',`normal=normalize(normal+(viewMatrix*vec4(gT,0.)).xyz);`)
+    .replace('#include <dithering_fragment>',GLANZ('vRM.y*.5*smoothstep(.6,.3,vRM.x)'))};
   m.customProgramCacheKey=()=>'teile-welt';return m}
+// Negativer Alphakanal markiert glänzende Flächen für die Spiegelungen im Bildschirmraum
+export const GLANZ=k=>`#include <dithering_fragment>\n if(gl_FragColor.a>.99)gl_FragColor.a=-clamp(${k},0.,1.);`;
 
 /* ---------- Bäume: in Blender gerenderte Tafeln mit Normalen, drehen sich zur Kamera ---------- */
 const WIND=`vec3 wind(vec3 p,float k){float t=uTime*1.3+p.x*.05+p.z*.04;return vec3(sin(t)+.5*sin(t*2.7+p.z),0.,cos(t*.8)+.4*sin(t*2.1+p.x))*k;}`;
