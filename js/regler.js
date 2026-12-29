@@ -2,13 +2,14 @@
 import {clamp} from './util.js';
 export class Regler{
   // B: Bild, Q: Grafikstufe, app: für Schatten und Größe, start: gemerkte Sparstufe
-  constructor(B,Q,app,start){this.B=B;this.Q=Q;this.app=app;this.q0={...Q};this.stufe=0;this.fps=60;this.t=0;this.n=0;this.warte=3;this.gut=0;this.schlecht=0;this.sperre=6;this.max=7;this.setze(clamp(start|0,0,this.max))}
+  constructor(B,Q,app,start){this.B=B;this.Q=Q;this.app=app;this.q0={...Q};this.stufe=0;this.fps=60;this.t=0;this.n=0;this.warte=3;this.gut=0;this.schlecht=0;this.sperre=6;this.max=8;this.setze(clamp(start|0,0,this.max))}
   setze(s){const Q=this.Q,q=this.q0,B=this.B;this.stufe=s=clamp(s,0,this.max);
     B.giAn=s<1&&!!q.gi;                                        // 1 indirektes Licht und Spiegelungen im Bildschirmraum aus
-    B.sparsam=s<2?0:s<4?1:2;                                   // 2 Spiegelbilder seltener zeichnen
+    B.msaa=s<2?q.msaa:0;B.sparsam=s<2?0:s<5?1:2;               // 2 Kanten nur noch per FXAA glätten, Spiegelbilder seltener zeichnen
     B.schattenJede=s<3?1:2;this.app.schattenGroesse(s<3?q.shadow:Math.min(q.shadow,1024)); // 3 kleinere Schattenkarte, jedes zweite Bild
-    Q.mirEvery=s<4?q.mirEvery:4;
-    this.ziel=s<5?1:s<6?.87:s<7?.77:.67;                       // 5 bis 7 Auflösung, wird nachgeschärft
+    B.einfach(s>=4);                                           // 4 Schatten mit weniger Proben
+    Q.mirEvery=s<5?q.mirEvery:4;
+    this.ziel=s<6?1:s<7?.87:s<8?.77:.67;                       // 6 bis 8 Auflösung, wird nachgeschärft
     this.app.groesse()}
   // Im Menü steht das Auto im Mittelpunkt: dort immer volle Schärfe
   get scale(){return this.app.lauf==='menu'?1:this.ziel}
@@ -16,7 +17,7 @@ export class Regler{
     if(this.lauf!=='fahrt'||roh>.25)return;if(this.warte>0){this.warte-=roh;return}
     this.t+=roh;this.n++;if(this.t<2)return;const f=this.fps=this.n/this.t;this.t=this.n=0;
     // Hat kleinere Auflösung nichts gebracht, bremst nicht die Grafikkarte: wieder scharf stellen
-    if(this.probe){const p=this.probe;this.probe=null;if(f<p.f*1.05&&p.s>=5){this.max=4;this.setze(4);this.warte=1;return}}
+    if(this.probe){const p=this.probe;this.probe=null;if(f<p.f*1.05&&p.s>=6){this.max=5;this.setze(5);this.warte=1;return}}
     if(f<41){this.gut=0;if(++this.schlecht>=(f<30?1:2)&&this.stufe<this.max){this.schlecht=0;if(this.hoch){this.sperre=Math.min(120,this.sperre*3);this.hoch=0}this.probe={f,s:this.stufe+1};this.setze(this.stufe+1);this.warte=1;this.app.merke(this.stufe)}}
     else{this.schlecht=0;if(f>56){if(this.hoch&&++this.hoch>6)this.hoch=0;if(++this.gut>=this.sperre&&this.stufe>0){this.gut=0;this.hoch=1;this.setze(this.stufe-1);this.warte=1;this.app.merke(this.stufe)}}else this.gut=0}}
 }

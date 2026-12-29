@@ -43,7 +43,7 @@ class App{
     await lade(.5,'Dein Auto wird gewaschen');
     this.ui=new UI(this);this.ui.handy(mobil);this.klang=new Klang();this.klang.vol=cfg.ton;this.klang.mus=cfg.musik;
     this.S=new Spiel({scene:sc,welt:this.welt,fuhr:this.fuhr,part:new Partikel(sc),regen:new Regen(sc,stufe==='niedrig'?600:1300),klang:this.klang,dinge:new Dinge(sc,matP),ui:this.ui,cfg,q:Q,bl,dichte:stufe==='niedrig'?.5:1});
-    await this.setzeAuto(sp.auto);await lade(.7,'Kreuze werden gelegt');this.groesse();addEventListener('resize',()=>this.groesse());this.neuStart();this.himmel(0,true);this.S.zeichne(0);this.weltFertig();this.regler=new Regler(this.B,Q,this,q.has('spar')?+q.get('spar'):cfg.spar?.[stufe]??(stufe==='hoch'?0:1));await lade(.88,'Tank voll');
+    await this.setzeAuto(sp.auto);await lade(.7,'Kreuze werden gelegt');this.groesse();addEventListener('resize',()=>this.groesse());this.neuStart();this.himmel(0,true);this.S.zeichne(0);this.weltFertig();this.regler=new Regler(this.B,Q,this,q.has('spar')?+q.get('spar'):cfg.spar?.[stufe]??(stufe==='hoch'?0:/Intel|UHD|Iris|Vega|610M|Radeon\(TM\) Graphics/i.test(gpu)?5:1));await lade(.88,'Tank voll');
     R.setRenderTarget(this.B.rt);R.compile(this.sc,this.S.cam);R.setRenderTarget(null);this.eingabe();this.ui.startbild();this.bildZeigen(.016,true);await lade(1);document.getElementById('laden').classList.add('weg');this.bereit=true;this.vor=performance.now();if(!q.has('hand'))requestAnimationFrame(t=>this.schleife(t));AUTOS.filter(a=>sp.besitz[a.k]).forEach(a=>holen(a.k).catch(()=>{}))}
   weltFertig(){let n=0;const S=this.S;do n=this.welt.update(S.J,S.R,S.p.s,S.cm,60);while(n)}
   /* ---------- Autos ---------- */
