@@ -13,7 +13,7 @@ const KOPF=`uniform vec3 uFogC,uSun,uGlow,uSunCol,uHor,uZen;uniform float uFogD,
 
 /* ---------- Fahrbahn ---------- */
 export function strasseLeicht(){return new THREE.ShaderMaterial({uniforms:{...U,tAs:{value:TX.asphalt}},
-  vertexShader:`attribute vec4 aRd;attribute float aT;varying vec4 vR;varying float vT;varying vec3 vFW;void main(){vR=aRd;vT=aT;vec4 w=modelMatrix*vec4(position,1.);vFW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  vertexShader:`attribute vec4 aRd;attribute float aT;varying vec4 vR;varying float vT;varying vec3 vFW;void main(){vR=aRd;vT=aT;vFW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:KOPF+`uniform sampler2D tAs;varying vec4 vR;varying float vT;
   float li(float x,float c,float w,float f){return clamp((w*.5-abs(x-c))/f+.5,0.,1.)*min(1.,w/f);}
   float da(float s,float per,float on,float f){float x=mod(s,per);return mix(clamp(x/f+.5,0.,1.)*clamp((on-x)/f+.5,0.,1.),on/per,smoothstep(per*.25,per*.9,f));}
@@ -26,7 +26,7 @@ export function strasseLeicht(){return new THREE.ShaderMaterial({uniforms:{...U,
    float m=li(d,L,.24,fw.x)+(ex<.5?li(d,5.625,.26,fw.x):li(d,5.625,.46,fw.x)*da(s,12.,6.,fw.y));
    if(L<.9){float st=li(d,1.875,.15,fw.x);if(L<-2.6)st+=li(d,-1.875,.15,fw.x);m+=st*da(s,18.,6.,fw.y);}
    m=min(m,1.)*(.74+.26*smoothstep(.25,.55,nM.g+.15))*step(d,9.25);
-   vec3 c=mix(vec3(a,a,a*1.03),vec3(.62,.63,.62),m);float nass=uWet*(1.-vT),gW=nass*(.55+.45*smoothstep(.3,.6,nX.r+nX.g*.3)),gP=nass*smoothstep(.60,.76,nX.b*.62+nM.b*.30+tr*.10+.01);c*=1.-.48*gW*(1.-m*.6);
+   vec3 c=mix(vec3(a,a,a*1.03),vec3(.62,.63,.62),m);float nass=uWet*(1.-vT),gW=nass*(.55+.45*smoothstep(.3,.6,nX.r+nX.g*.3)),gP=nass*smoothstep(.60,.76,nX.b*.62+nM.b*.30+tr*.10+.01)*smoothstep(.3,.7,uWet);c*=1.-.48*gW*smoothstep(.15,.6,uWet)*(1.-m*.6);
    vec2 g=As.xy*(.6*nah*(1.-m*.5)*(1.-gW*.5)*(1.-gP*.95));vec3 N=normalize(vec3(g.x,1.,g.y));
    float dl=max(dot(N,uSun),0.),dk=1.-.78*vT;vec3 li_=uSunCol*(dl*.357*(1.-vT*.9))+himmelsl(1.)*dk+blau(vFW);
    // Eigene Scheinwerfer
@@ -41,7 +41,7 @@ export function strasseLeicht(){return new THREE.ShaderMaterial({uniforms:{...U,
 
 /* ---------- Wiesen und Felder ---------- */
 export function bodenLeicht(){return new THREE.ShaderMaterial({uniforms:{...U,tGr:{value:TX.gras}},
-  vertexShader:`attribute vec2 aG;varying vec2 vG;varying vec3 vFW,vN;void main(){vG=aG;vN=mat3(modelMatrix)*normal;vec4 w=modelMatrix*vec4(position,1.);vFW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  vertexShader:`attribute vec2 aG;varying vec2 vG;varying vec3 vFW,vN;void main(){vG=aG;vN=mat3(modelMatrix)*normal;vFW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:KOPF+`uniform sampler2D tGr;varying vec2 vG;varying vec3 vN;
   void main(){vec2 P=vFW.xz;vec3 V=vFW-cameraPosition;float e=length(V);V/=e;float nah=exp(-e*.016);
    vec4 a=texture2D(uNoise,P/7.),b=texture2D(uNoise,P/61.);vec3 T=texture2D(tGr,P/2.6).rgb,TM=vec3(.144,.174,.053);
@@ -74,6 +74,7 @@ export const HIMMEL_LEICHT=`uniform vec3 uSun,uSunCol,uZen,uHor,uGlow,uFogC;unif
 
 /* ---------- Endbild ---------- */
 // textureLod statt texture2D: sonst rechnet Direct3D beide Seiten jeder Verzweigung
+// Körnung steht still: wandert sie von Bild zu Bild, flimmern dunkle Flächen
 // Kantenglättung nur dort, wo Kanten sind; Farbkurve ohne Potenzen; Rauschen ohne Sinus
 export const FIN_LEICHT=`varying vec2 v;uniform sampler2D t,b,mir;uniform float exp_,speed,time,rain,nitro,hit,gray,bloom,mirOn,asp,welle,stoss,sch;uniform vec2 px;uniform vec4 mirR;uniform vec3 nf;
  float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -86,7 +87,7 @@ export const FIN_LEICHT=`varying vec2 v;uniform sampler2D t,b,mir;uniform float 
  void main(){vec2 uv=v;
   if(rain>.01){vec2 q=uv*vec2(asp,1.)*12.;q.y+=time*.3;vec2 id=floor(q),f=q-id-.5;float r=h(id);if(r>.80-rain*.12){float le=fract(time*.35+r*9.);vec2 o=(vec2(h(id+3.),h(id+5.))-.5)*.6;float d=length((f-o)*vec2(1.,.8)),rad=.17*(1.-le)+.001;uv+=(f-o)*smoothstep(rad,rad*.4,d)*.055;}}
   if(welle<1.){vec2 w=(uv-vec2(.5,.40))*vec2(asp,1.);float R=length(w),q=(R-welle*1.5)*11.;uv-=w/max(R,.01)*exp(-q*q)*(1.-welle)*.045;}
-  vec2 c=uv-vec2(.5,.52);float r2=dot(c*vec2(1.,.9),c*vec2(1.,.9)),bl=(speed*.055+nitro*.085+stoss*.09)*smoothstep(.05,.33,r2),ko=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))+time));
+  vec2 c=uv-vec2(.5,.52);float r2=dot(c*vec2(1.,.9),c*vec2(1.,.9)),bl=(speed*.055+nitro*.085+stoss*.09)*smoothstep(.05,.33,r2),ko=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   vec3 s;if(bl>.004){s=vec3(0.);for(int i=0;i<4;i++)s+=textureLod(t,vec2(.5,.52)+c*(1.-bl*(float(i)+ko-.5)*.25),0.).rgb;s*=.25;}else s=scharf(uv);
   float ca=(nitro*.0022+hit*.010)*r2*4.;if(ca>.0006){s.r=mix(s.r,textureLod(t,uv+c*ca,0.).r,.7);s.b=mix(s.b,textureLod(t,uv-c*ca,0.).b,.7);}
   s+=textureLod(b,uv,0.).rgb*(bloom*(1.+rain*.7));

@@ -7,9 +7,9 @@ export class Regler{
   setze(s){const Q=this.Q,q=this.q0,B=this.B;this.stufe=s=clamp(s,this.min,this.max);
     B.giAn=s<1&&!!q.gi;                                        // 1 indirektes Licht und Spiegelungen im Bildschirmraum aus
     B.msaa=s<2?q.msaa:0;B.sparsam=s<2?0:s<5?1:2;               // 2 Kanten nur noch per FXAA glätten, Spiegelbilder seltener zeichnen
-    B.schattenJede=s<3?1:2;this.app.schattenGroesse(s<3?q.shadow:Math.min(q.shadow,1024)); // 3 kleinere Schattenkarte, jedes zweite Bild
+    this.app.schattenGroesse(s<3?q.shadow:Math.min(q.shadow,1024)); // 3 kleinere Schattenkarte; immer jedes Bild, sonst zittert der Schatten hinter dem fahrenden Auto her
     B.einfach(s>=4);                                           // 4 Schatten mit weniger Proben
-    Q.mirEvery=s<5?q.mirEvery:4;
+    Q.mirEvery=q.mirEvery;
     this.ziel=s<6?1:s<7?.87:s<8?.77:s<9?.67:.57;                       // 6 bis 9 Auflösung, wird nachgeschärft
     this.app.groesse()}
   // Im Menü steht das Auto im Mittelpunkt: dort immer volle Schärfe
