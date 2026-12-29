@@ -21,9 +21,12 @@ export class Bild{
     if(q.cube){this.cube=new THREE.WebGLCubeRenderTarget(q.cube,{type:HF,generateMipmaps:false});this.cc=new THREE.CubeCamera(.3,700,this.cube);this.cc.coordinateSystem=R.coordinateSystem;this.cc.updateCoordinateSystem();this.cc.children.forEach(c=>c.layers.enable(1));this.face=0}
     this.rm=new THREE.WebGLRenderTarget(420*q.mirror|0,126*q.mirror|0,{type:HF,samples:q.msaa?2:0});
     this.mTex={value:this.rm.texture};this.frame=0;
-    this.pre=fsq(`varying vec2 v;uniform sampler2D t;uniform vec2 px;void main(){vec3 s=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*px;vec3 c=min(texture2D(t,v+o).rgb,vec3(30.));float b=max(c.r,max(c.g,c.b));c*=smoothstep(.75,2.6,b);float k=1./(1.+b*.25);s+=c*k;w+=k;}gl_FragColor=vec4(s/w,1.);}`,{t:{value:null},px:{value:new THREE.Vector2()}});
-    this.dn=fsq(`varying vec2 v;uniform sampler2D t;uniform vec2 px;void main(){vec3 s=texture2D(t,v).rgb*4.;s+=texture2D(t,v+px).rgb+texture2D(t,v-px).rgb+texture2D(t,v+vec2(px.x,-px.y)).rgb+texture2D(t,v+vec2(-px.x,px.y)).rgb;gl_FragColor=vec4(s/8.,1.);}`,{t:{value:null},px:{value:new THREE.Vector2()}});
-    this.up=fsq(`varying vec2 v;uniform sampler2D t,b;uniform vec2 px;uniform float k;void main(){vec3 s=(texture2D(t,v+px).rgb+texture2D(t,v-px).rgb+texture2D(t,v+vec2(px.x,-px.y)).rgb+texture2D(t,v+vec2(-px.x,px.y)).rgb)*2.;s+=texture2D(t,v+vec2(px.x*2.,0.)).rgb+texture2D(t,v-vec2(px.x*2.,0.)).rgb+texture2D(t,v+vec2(0.,px.y*2.)).rgb+texture2D(t,v-vec2(0.,px.y*2.)).rgb;gl_FragColor=vec4(texture2D(b,v).rgb+s/12.*k,1.);}`,{t:{value:null},b:{value:null},px:{value:new THREE.Vector2()},k:{value:.9}});
+    // Leuchten: Schwelle nach Belichtung, damit nachts Lampen strahlen und tags nur echte Glanzlichter
+    this.pre=fsq(`varying vec2 v;uniform sampler2D t;uniform vec2 px;uniform float ex;void main(){vec3 s=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*px;vec3 c=min(texture2D(t,v+o).rgb,vec3(40.));float b=max(c.r,max(c.g,c.b)),q=clamp(b*ex-.8,0.,1.6);q=max(q*q*.3125,b*ex-1.6);c*=q/max(b*ex,1e-4);float k=1./(1.+b*.5);s+=c*k;w+=k;}gl_FragColor=vec4(s/w,1.);}`,{t:{value:null},px:{value:new THREE.Vector2()},ex:{value:1}});
+    // 13 Proben: kleine, ferne Lichter flimmern beim Verkleinern nicht
+    this.dn=fsq(`varying vec2 v;uniform sampler2D t;uniform vec2 px;vec3 T(float x,float y){return texture2D(t,v+vec2(x,y)*px).rgb;}void main(){vec3 s=T(0.,0.)*.125+(T(-1.,-1.)+T(1.,-1.)+T(-1.,1.)+T(1.,1.))*.125+(T(-2.,0.)+T(2.,0.)+T(0.,-2.)+T(0.,2.))*.0625+(T(-2.,-2.)+T(2.,-2.)+T(-2.,2.)+T(2.,2.))*.03125;gl_FragColor=vec4(s,1.);}`,{t:{value:null},px:{value:new THREE.Vector2()}});
+    // Zelt aus vier Proben; k unter 1: heller Kern, weicher Hof statt gleichmäßigem Schleier
+    this.up=fsq(`varying vec2 v;uniform sampler2D t,b;uniform vec2 px;uniform float k;void main(){vec3 s=texture2D(t,v+px).rgb+texture2D(t,v-px).rgb+texture2D(t,v+vec2(px.x,-px.y)).rgb+texture2D(t,v+vec2(-px.x,px.y)).rgb;gl_FragColor=vec4(texture2D(b,v).rgb+s*.25*k,1.);}`,{t:{value:null},b:{value:null},px:{value:new THREE.Vector2()},k:{value:.8}});
     this.fin=fsq(`varying vec2 v;uniform sampler2D t,b,mir;uniform float exp_,speed,time,rain,nitro,hit,gray,bloom,mirOn,asp,welle,stoss;uniform vec4 mirR;uniform vec3 nf;
       vec3 aces(vec3 x){x*=.62;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
       float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -35,14 +38,14 @@ export class Bild{
        vec3 s=vec3(0.);float j=h(gl_FragCoord.xy+time)-.5;
        if(bl>.0015){for(int i=0;i<8;i++){float k=1.-bl*(float(i)+j)/8.;s+=texture2D(t,vec2(.5,.52)+c*k).rgb;}s/=8.;}else s=texture2D(t,uv).rgb;
        float ca=(.0003+nitro*.0022+hit*.010)*r2*4.;if(ca>.0006){s.r=mix(s.r,texture2D(t,uv+c*ca).r,.7);s.b=mix(s.b,texture2D(t,uv-c*ca).b,.7);}
-       s+=texture2D(b,uv).rgb*bloom;
+       s+=texture2D(b,uv).rgb*bloom*(1.+rain*.7);
        if(mirOn>.5){vec2 q=(v-mirR.xy)/mirR.zw;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec2 a=abs(q-.5)*vec2(mirR.z/mirR.w*asp,1.)*2.;float R0=.34;vec2 e=vec2(mirR.z/mirR.w*asp,1.);float d=length(max(a-e+R0,0.))-R0;float ed=smoothstep(.0,-.05,d);s=mix(s,vec3(.012),smoothstep(.01,-.01,d));s=mix(s,texture2D(mir,vec2(1.-q.x,q.y)).rgb*.95,smoothstep(-.07,-.10,d));}}
        if(nitro>.02){float an=atan(c.y,c.x),st=h(vec2(floor(an*46.),floor(time*22.)));float li=smoothstep(.86,1.,st)*smoothstep(.10,.42,r2)*(.5+.5*h(vec2(floor(an*46.),3.)));s+=mix(nf,vec3(1.),.55)*li*nitro*.20/exp_+nf*smoothstep(.12,.55,r2)*nitro*.13/exp_;}s*=1.+stoss*nitro*.35;
        s*=exp_*(1.-smoothstep(.16,.62,r2)*.42);
        s=aces(s);s=pow(s,vec3(1./2.2));s=mix(s,s*s*(3.-2.*s),.16);
        float l=dot(s,vec3(.3,.59,.11));s=mix(vec3(l),s,1.10-gray*1.0);s+=(h(gl_FragCoord.xy+fract(time)*61.)-.5)*.018;s=mix(s,vec3(.75,.05,.03),hit*.22*smoothstep(.05,.45,r2));
        gl_FragColor=vec4(s,1.);}`,{t:{value:null},b:{value:null},mir:this.mTex,exp_:{value:1},speed:{value:0},time:U.uTime,rain:{value:0},nitro:{value:0},welle:{value:1},stoss:{value:0},nf:{value:new THREE.Color(1,.7,.2)},hit:{value:0},gray:{value:0},bloom:{value:.16},mirOn:{value:0},mirR:{value:new THREE.Vector4(.37,.82,.26,.14)},asp:{value:1}});
-    this.scale=1}
+    this.pre.uniforms.ex=this.fin.uniforms.exp_;this.scale=1}
   size(w,h){const dpr=Math.min(window.devicePixelRatio||1,this.q.dpr)*this.scale;const W=Math.max(2,Math.round(w*dpr)),H=Math.max(2,Math.round(h*dpr));if(this.W===W&&this.H===H)return;this.W=W;this.H=H;
     this.R.setPixelRatio(1);this.R.setSize(W,H,false);[this.rt,this.rr,...(this.bl||[]),...(this.bu||[])].forEach(t=>t&&t.dispose());
     this.rt=new THREE.WebGLRenderTarget(W,H,{type:HF,samples:this.q.msaa});const rw=Math.max(2,Math.round(W*this.q.refl)),rh=Math.max(2,Math.round(H*this.q.refl));

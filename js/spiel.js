@@ -9,6 +9,7 @@ const KMH=3.6,OPP=d=>-17-d;
 const oF={},oP={},oQ={},V3=new THREE.Vector3();
 import {NI,MIN,tippen,Flamme} from './nitro.js';
 export const EXTRAS={nitro:'Lachgas',magnet:'Münzmagnet',schild:'Schutzschild',gasse:'Rettungsgasse',werk:'Pannenhilfe'};
+const GISCHT=[.92,.95,1];
 export class Spiel{
   constructor(c){Object.assign(this,c);this.cam=new THREE.PerspectiveCamera(60,1,.25,6000);this.mir=new THREE.PerspectiveCamera(24,420/126,.5,900);this.aktiv=false;this.cm={x:0,y:0,z:0};this.modus=0;this.nrm=new THREE.Vector3(0,1,0);this.pt=new THREE.Vector3();this.cv=new THREE.Vector3();this.lastCam=new THREE.Vector3();this.shake=0;this.cd=0;this.fov=60;this.zeit=0}
   setup(arc,f,werte,auto){this.welt.reset();this.J=new Reise(arc,f);this.R=this.J.R;this.auto=auto;this.W=werte;const J=this.J,add=J.addLeg.bind(J);J.addLeg=(R,a,s0)=>{const l=add(R,a,s0);this.blitzer(R,l);return l};for(const l of this.R.legs)this.blitzer(this.R,l);
@@ -46,7 +47,7 @@ export class Spiel{
     this.vk=L.filter(o=>{const near=o.R===R;const ds=o.s-p.s;if(near)return ds>-230&&ds<this.q.far+300;const q=o.R.pos(o.s,o.d,0,oQ);return Math.hypot(q.x-this.cm.x,q.z-this.cm.z)<620&&o.s<o.R.len-10});
     for(const o of this.gg){o.s-=o.v*dt;o.spin+=o.v*dt}this.gg=this.gg.filter(o=>o.R===R&&o.s>p.s-200&&o.s>(R.sM||0)+4)}
   wrack(o,dt){const w=o.wreck;w.t+=dt;o.v=Math.max(0,o.v-(8+w.t*2)*dt);o.s+=o.v*dt;o.d+=w.vd*dt;w.vd*=Math.exp(-1.4*dt);o.yaw+=w.yv*dt;w.yv*=Math.exp(-(o.v<3?6:.9)*dt);if(o.v<1)w.yv=0;const lo=-6.6+o.W/2+.6,hi=EDGE_R-.6;if(o.d<lo||o.d>hi){o.d=clamp(o.d,lo,hi);if(Math.abs(w.vd)>1.5)this.funkeAn(o,8);w.vd*=-.35;w.yv*=.6}o.t.x=o.d;o.t.v=0;o.bl=o.br=1;
-    if(o.v>4&&chance(dt*22)){const q=o.R.pos(o.s,o.d,.4,oQ);this.part.add(q.x,q.y,q.z,0,1,0,1.2,1.1,[.35,.35,.36],.45,{grow:4,drag:1,sp:.3})}}
+    if(o.v>4&&chance(dt*22)){const q=o.R.pos(o.s,o.d,.4,oQ);this.part.add(q.x,q.y,q.z,Math.sin(q.h)*o.v*.35,.7,-Math.cos(q.h)*o.v*.35,.8,1.2,[.56,.55,.54],.42,{grow:3.6,drag:1.2,sp:.3})}}
   funkeAn(o,n){const q=o.R.pos(o.s,o.d,.5,oQ);this.part.funken(q.x,q.y,q.z,Math.sin(q.h)*o.v*.8,1,-Math.cos(q.h)*o.v*.8,n)}
 
   /* ---------- Polizei ---------- */
@@ -153,12 +154,12 @@ export class Spiel{
   kollision(){const p=this.p;if(this.ende)return;for(const o of[...this.vk,...this.pol]){if(o.R!==this.R)continue;const c=Math.abs(Math.cos(o.yaw)),sn=Math.abs(Math.sin(o.yaw)),oL=o.art==='sperre'&&o.W>3?3.0:o.L*c+o.W*sn,oW=o.art==='sperre'&&o.W>3?3.5:o.W*c+Math.min(o.L,5)*sn;const ds=o.s-p.s,dd=o.d-p.d,sx=(4.45+oL)/2-.25,sy=(1.86+oW)/2-.20;const ov=Math.abs(ds)<sx&&Math.abs(dd)<sy;const wasS=o.ws??Math.abs(ds)<sx;o.ws=Math.abs(ds)<sx;if(!ov||o.weg>this.zeit)continue;
       o.weg=this.zeit+1.6;const dv=p.v-o.v;const q=this.R.pos(p.s+clamp(ds,-2,2),(p.d+o.d)/2,.6,oQ);
       if(o.art==='polizei'&&p.ni?.l>1){ // Mit starkem Nitro wird die Streife weggerammt
-        const s=Math.sign(dd||rand(-1,1));o.wreck={vd:s*rand(4,7),yv:s*rand(2,5),t:0};o.v=p.v*.8;o.d+=s*.3;p.v*=.97;p.nitro=Math.min(1,p.nitro+.25);this.stat.gerammt=(this.stat.gerammt||0)+1;this.geld(200);this.ui.pop('Streife weggerammt! +200 €');this.part.funken(q.x,q.y,q.z,Math.sin(q.h)*p.v*.8,3,-Math.cos(q.h)*p.v*.8,40);this.shake=.8;this.klang.fx('crash',.9);continue}
+        const s=Math.sign(dd||rand(-1,1));o.wreck={vd:s*rand(4,7),yv:s*rand(2,5),t:0};o.v=p.v*.8;o.d+=s*.3;p.v*=.97;p.nitro=Math.min(1,p.nitro+.25);this.stat.gerammt=(this.stat.gerammt||0)+1;this.geld(200);this.ui.pop('Streife weggerammt! +200 €');this.part.aufprall(q.x,q.y,q.z,Math.sin(q.h)*p.v*.8,3,-Math.cos(q.h)*p.v*.8,40,1);this.shake=.8;this.klang.fx('crash',.9);continue}
       if(wasS&&o.art!=='sperre'&&!(Math.abs(dv)>30&&ds>1.8)){ // seitlich
-        const s=dd>0?1:-1;const pol=o.art==='polizei';if(pol&&o.d2){o.traf=true}this.part.funken(q.x,q.y,q.z,Math.sin(q.h)*p.v*.85,1,-Math.cos(q.h)*p.v*.85,22);this.shake=.55;this.klang.fx('crash',.45);p.t.v=-s*7;const[lo,hi]=this.R.lanes(p.s);const sl=this.spur(p.d);p.lane=clamp(Math.abs(LANES[sl]-o.d)<2.2?sl-s:sl,lo,hi);p.v*=pol?.90:.93;o.d+=s*.35;o.t.x=o.d;o.t.v=s*4;
+        const s=dd>0?1:-1;const pol=o.art==='polizei';if(pol&&o.d2){o.traf=true}this.part.aufprall(q.x,q.y,q.z,Math.sin(q.h)*p.v*.85,1,-Math.cos(q.h)*p.v*.85,22,.25);this.shake=.55;this.klang.fx('crash',.45);p.t.v=-s*7;const[lo,hi]=this.R.lanes(p.s);const sl=this.spur(p.d);p.lane=clamp(Math.abs(LANES[sl]-o.d)<2.2?sl-s:sl,lo,hi);p.v*=pol?.90:.93;o.d+=s*.35;o.t.x=o.d;o.t.v=s*4;
         if(pol){if(this.sterne>=3)this.schaden(1);else this.serie=0}else{this.schaden(1);if(chance(.4))o.wreck={vd:s*3,yv:s*rand(1,2.4),t:0}}}
       else if(dv>0&&ds>0){ // aufgefahren
-        this.part.funken(q.x,q.y,q.z,Math.sin(q.h)*p.v*.7,2,-Math.cos(q.h)*p.v*.7,clamp(dv,6,45)|0);for(let i=0;i<6;i++)this.part.add(q.x,q.y,q.z,rand(-3,3)+Math.sin(q.h)*o.v,rand(1,3),rand(-3,3)-Math.cos(q.h)*o.v,1,1.2,[.3,.3,.31],.5,{grow:4,drag:1.5,sp:.3});
+        this.part.aufprall(q.x,q.y,q.z,Math.sin(q.h)*p.v*.7,2,-Math.cos(q.h)*p.v*.7,clamp(dv,6,45)|0,clamp(dv/28));
         if(dv<5){p.v=o.v-1;this.shake=.3;this.klang.fx('kratz');o.weg=this.zeit+.5;continue}this.shake=clamp(dv/22,.5,1.6);this.klang.fx('crash',clamp(dv/25,.6,1.3));const lkw=TYPEN[o.typ].lkw;const vp=p.v;
         if(o.art==='sperre'){p.v*=.45;o.art='verkehr';o.v=vp*.35;o.wreck={vd:Math.sign(dd||1)*5,yv:rand(-4,4),t:0}}else{p.v=lkw?Math.max(4,o.v-5):lerp(p.v,o.v,.72);o.v+=dv*(lkw?.05:.45);if(!lkw)o.wreck={vd:Math.sign(dd||rand(-1,1))*rand(2,5),yv:Math.sign(dd||1)*rand(1.5,4.5),t:0}}
         this.schaden(dv>30||lkw&&dv>20?2:1,o)}
@@ -183,17 +184,17 @@ export class Spiel{
     // Fremdfahrzeuge
     F.begin();F.cam.copy(this.cam.position);F.schatten(q.x,q.y,q.z,q.h+p.yaw,Math.atan(q.g),1.9,4.6);if(A.g.visible)F.eigen(A.g,A.L,1.82,[licht,p.a<-3?1.6:.12+.45*licht]);const bk=t%.8<.42?1:0;const L=(o,h2)=>{const e=o.R.pos(o.s,o.d,0,oF);const w=o.wreck;F.draw(o.typ,e.x,e.y+(w&&w.t<.5?Math.sin(w.t*6.28)*.25:0),e.z,e.h+o.yaw+h2,Math.atan(e.g)*(h2?-1:1),o.roll||0,o.paint,[.15+.85*licht,(o.brk||o.wreck?1.4:.06+.34*licht),o.bl*bk,o.br*bk],o.spin,TYPEN[o.typ].pol?this.blau(o,t):null);return e};
     let k=0;this.bl[0].intensity=this.bl[1].intensity=0;for(const o of this.vk){const e=L(o,0);if(TYPEN[o.typ].pol)this.blauLicht(k++,o,e,t);else this.gischt(o,e,dt)}for(const o of this.gg)L(o,Math.PI);for(const o of this.pol){const e=L(o,0);if(!o.wreck)this.blauLicht(k++,o,e,t);this.gischt(o,e,dt)}F.end();
-    if(this.aktiv){this.gischt({R,s:p.s,d:p.d,v:p.v,L:4.5,W:1.85,typ:'ich'},q,dt);if(this.nitroAn&&p.ni?.l>2&&p.v>10)for(const s of[-.74,.74])for(let k=0;k<2;k++){const e=R.pos(p.s-1.35-k*p.v*dt*.5,p.d+s,.10,oQ);this.part.add(e.x,e.y,e.z,Math.sin(e.h)*p.v*.12,rand(.3,1.4),-Math.cos(e.h)*p.v*.12,rand(.10,.2),rand(.2,.5),[7,2.2,.35],1,{sp:1})}
-      if(p.hp<=1||this.ende?.art==='schrott')if(chance(dt*26)){const e=R.pos(p.s+1.5,p.d,.9,oQ);this.part.add(e.x,e.y,e.z,Math.sin(e.h)*p.v*.6,1.5,-Math.cos(e.h)*p.v*.6,.6,1.1,[.10,.10,.11],.5,{grow:3,drag:.8,sp:.3})}
-      if(this.squeal>.35&&U.uWet.value<.6&&chance(dt*40)){const e=R.pos(p.s-1.4,p.d+rand(-.8,.8),.2,oQ);this.part.add(e.x,e.y,e.z,Math.sin(e.h)*p.v*.3,.6,-Math.cos(e.h)*p.v*.3,.7,.9,[.6,.6,.62],.26,{grow:3.4,drag:1,sp:.3})}
+    if(this.aktiv){this.gischt({R,s:p.s,d:p.d,v:p.v,L:4.5,W:1.85,typ:'ich'},q,dt);if(this.nitroAn&&p.ni?.l>2&&p.v>10)for(const s of[-.74,.74])for(let k=0;k<2;k++){const e=R.pos(p.s-1.35-k*p.v*dt*.5,p.d+s,.10,oQ);this.part.add(e.x,e.y,e.z,Math.sin(e.h)*p.v*.55+rand(-1,1),rand(.3,2.2),-Math.cos(e.h)*p.v*.55+rand(-1,1),rand(.03,.07),rand(.2,.5),[11,5,1.3],1,{sp:1,g:9.8,floor:e.y-.08})}
+      if(p.hp<=1||this.ende?.art==='schrott')if(chance(dt*26)){const e=R.pos(p.s+1.5,p.d,.9,oQ);this.part.add(e.x,e.y,e.z,Math.sin(e.h)*p.v*.6,1.5,-Math.cos(e.h)*p.v*.6,.7,1.3,[.085,.085,.09],.9,{grow:3,drag:.8,sp:.3})}
+      if(this.squeal>.35&&U.uWet.value<.6&&chance(dt*40)){const e=R.pos(p.s-1.4,p.d+rand(-.8,.8),.2,oQ);this.part.add(e.x,e.y,e.z,Math.sin(e.h)*p.v*.3,.6,-Math.cos(e.h)*p.v*.3,.45,1,[.80,.80,.81],.34,{grow:3.4,drag:1,sp:.3})}
       if(p.platt>0&&chance(dt*50)){const e=R.pos(p.s-1.4,p.d+rand(-.9,.9),.08,oQ);this.part.funken(e.x,e.y,e.z,Math.sin(e.h)*p.v*.6,1,-Math.cos(e.h)*p.v*.6,2)}}
     (this.flamme??=new Flamme(this.scene)).zeig(A,this.aktiv&&this.modus!==2?p.ni?.l||0:0,dt);if(this.welle<1)this.welle+=dt*1.7;this.stoss=Math.max(0,(this.stoss||0)-dt*2.6);
-    this.dinge.zeichne(this,t);this.part.step(dt);this.kamera(dt);
+    this.dinge.zeichne(this,t);this.part.step(dt,this.cv);this.kamera(dt);
     // Tunnelbelichtung
     let tu=0;for(const T of R.tun)tu=Math.max(tu,smooth(T.a-6,T.a+26,p.s)*smooth(T.b+10,T.b-22,p.s));this.tunnel=damp(this.tunnel||0,tu,5,dt)}
   blau(o,t){const f=(t*1.0+o.ph)%1;const a=(f<.10||f>.16&&f<.26)?1:0,b=(f>.5&&f<.60||f>.66&&f<.76)?1:0;return[a,b]}
   blauLicht(k,o,e,t){const b=this.blau(o,t);const l=this.bl.find(x=>x.userData.o===o)||this.bl.find(x=>!x.userData.o||x.userData.t<t-.3);if(!l)return;const ds=Math.abs(o.s-this.p.s);if(ds>160||o.R!==this.R&&ds>90)return;l.userData.o=o;l.userData.t=t;l.position.set(e.x,e.y+1.75,e.z);l.intensity=(b[0]||b[1])?(26+90*U.uNight.value+60*(this.tunnel||0)+30*U.uGray.value):0}
-  gischt(o,e,dt){const wet=U.uWet.value;if(wet<.35||o.v<18||(this.tunnel>.5))return;const near=Math.abs(o.s-this.p.s)<170&&o.s-this.p.s>-20;if(!near)return;const lkw=TYPEN[o.typ]?.lkw;if(!chance(dt*(lkw?30:15)*(wet-.2)*(o.typ==='ich'?1.6:1)*this.dichte))return;const h=U.uHor.value,z=U.uZen.value,s=rand(-.9,.9),c=Math.sin(e.h),d=-Math.cos(e.h);const q=o.R.pos(o.s-o.L/2-.3,o.d+s,.25,oQ);const vv=o.v*.72;this.part.add(q.x,q.y,q.z,c*vv+rand(-.6,.6),rand(.6,1.6),d*vv+rand(-.6,.6),lkw?1.5:.7,lkw?1.0:.7,[h.r*.55+z.r*.3,h.g*.55+z.g*.3,h.b*.55+z.b*.3],(lkw?.26:.15)*wet,{grow:lkw?6:3.6,drag:1.6})}
+  gischt(o,e,dt){const wet=U.uWet.value;if(wet<.35||o.v<18||(this.tunnel>.5))return;const near=Math.abs(o.s-this.p.s)<170&&o.s-this.p.s>-20;if(!near)return;const lkw=TYPEN[o.typ]?.lkw;if(!chance(dt*(lkw?30:15)*(wet-.2)*(o.typ==='ich'?1.6:1)*this.dichte))return;const s=(chance(.5)?1:-1)*(lkw?.95:.74)+rand(-.18,.18),c=Math.sin(e.h),d=-Math.cos(e.h);const q=o.R.pos(o.s-o.L/2-.3,o.d+s,.25,oQ);const vv=o.v*.72;this.part.add(q.x,q.y,q.z,c*vv+rand(-.6,.6),rand(.6,1.6),d*vv+rand(-.6,.6),lkw?1.5:.7,lkw?1.0:.7,GISCHT,(lkw?.34:.22)*wet,{grow:lkw?5.4:3.2,drag:1.6})}
   kamera(dt){const p=this.p,R=this.R,c=this.cam,asp=c.aspect,m=this.modus;const hoch=asp<1;
     if(!this.aktiv||this.orbit){const o=this.orbit||{a:.7,r:6.4,h:1.35,x:0};this.oa=(this.oa??o.a);const q=R.pos(p.s,p.d,0,oQ),a=q.h+o.a;c.position.set(q.x+Math.sin(a)*o.r,q.y+o.h,q.z-Math.cos(a)*o.r);const rx=Math.cos(a),rz=Math.sin(a);c.up.set(0,1,0);c.lookAt(q.x+rx*o.x,q.y+(o.y??.62),q.z+rz*o.x);c.fov=o.fov||38;c.updateProjectionMatrix();this.cm.x=c.position.x;this.cm.z=c.position.z;this.lastCam.copy(c.position);this.cv.set(0,0,0);this.cd=p.d;return}
     const en=this.ende?smooth(0,2.5,this.ende.t):0;const f=clamp(p.v/90);const B=[[6.0,1.95,.98],[8.6,3.0,.9],[-.15,1.18,1]][m];
