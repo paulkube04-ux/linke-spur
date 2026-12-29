@@ -4,6 +4,7 @@ import {U,SKY,skyMaterial} from './stoffe.js';
 import {Wolken} from './wolken.js';
 import {Nachlicht} from './nachlicht.js';
 import {clamp} from './util.js';
+import {kompakt,HIMMEL_LEICHT,FIN_LEICHT} from './leicht.js';
 
 const HF=THREE.HalfFloatType,VS='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const fsq=(fs,u)=>new THREE.ShaderMaterial({uniforms:u,vertexShader:VS,fragmentShader:fs,depthTest:false,depthWrite:false});
@@ -15,7 +16,7 @@ export const STUFEN={ // Grafikstufen
 };
 export class Bild{
   constructor(R,scene,q){this.sparsam=0;this.msaa=q.msaa;this.leicht=!q.halme;this.schattenJede=1;this.R=R;this.scene=scene;this.q=q;this.cam2=new THREE.OrthographicCamera(-1,1,1,-1,0,1);this.quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2));this.quad.frustumCulled=false;
-    this.sky=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),skyMaterial());this.sky.frustumCulled=false;this.sky.renderOrder=999;scene.add(this.sky);
+    this.sky=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),skyMaterial(this.leicht?HIMMEL_LEICHT:SKY));this.sky.frustumCulled=false;this.sky.renderOrder=999;scene.add(this.sky);
     this.envS=new THREE.Scene();this.envS.add(new THREE.Mesh(new THREE.SphereGeometry(10,48,32),new THREE.ShaderMaterial({uniforms:U,side:THREE.BackSide,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader:SKY+'varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=himmel(n,.12);vec3 g=uFogC*.20+uSunCol*.03;c=mix(c,g,smoothstep(.02,-.06,n.y));gl_FragColor=vec4(min(c,vec3(9.)),1.);}'})));
     this.pm=new THREE.PMREMGenerator(R);this.wolken=new Wolken(R,q);if(q.gi)this.nl=new Nachlicht(q);this.giAn=!!q.gi;
@@ -55,14 +56,14 @@ export class Bild{
        s=aces(s);s=pow(s,vec3(1./2.2));s=mix(s,s*s*(3.-2.*s),.16);
        float l=dot(s,vec3(.3,.59,.11));s=mix(vec3(l),s,1.10-gray*1.0);s+=(h(gl_FragCoord.xy+fract(time)*61.)-.5)*.018;s=mix(s,vec3(.75,.05,.03),hit*.22*smoothstep(.05,.45,r2));
        gl_FragColor=vec4(s,1.);}`,{t:{value:null},b:{value:null},mir:this.mTex,exp_:{value:1},speed:{value:0},time:U.uTime,rain:{value:0},nitro:{value:0},welle:{value:1},stoss:{value:0},sch:{value:.1},px:{value:new THREE.Vector2(.001,.001)},nf:{value:new THREE.Color(1,.7,.2)},hit:{value:0},gray:{value:0},bloom:{value:.16},mirOn:{value:0},mirR:{value:new THREE.Vector4(.37,.82,.26,.14)},asp:{value:1}});
-    if(this.leicht)this.fin.fragmentShader=this.fin.fragmentShader.replace('i<8;i++','i<4;i++').replace('(float(i)+j)/8.','(float(i)+j)/4.').replace('s/=8.','s/=4.');
+    if(this.leicht)this.fin.fragmentShader=FIN_LEICHT;
     this.pre.uniforms.ex=this.fin.uniforms.exp_;this.scale=1}
   size(w,h){// Die Leinwand bleibt immer voll aufgelöst, nur die 3D-Szene wird bei Bedarf kleiner gezeichnet und nachgeschärft
     const dpr=Math.min(window.devicePixelRatio||1,this.q.dpr),W0=Math.max(2,Math.round(w*dpr)),H0=Math.max(2,Math.round(h*dpr)),W=Math.max(2,Math.round(W0*this.scale)),H=Math.max(2,Math.round(H0*this.scale));if(this.W===W&&this.H===H&&this.W0===W0&&this.H0===H0&&this.rt.samples===this.msaa)return;this.W=W;this.H=H;
     if(this.W0!==W0||this.H0!==H0){this.W0=W0;this.H0=H0;this.R.setPixelRatio(1);this.R.setSize(W0,H0,false)}this.fin.uniforms.px.value.set(1/W,1/H);this.fin.uniforms.sch.value=.10+(1-this.scale)*1.1;[this.rt?.depthTexture,this.rt,this.rr,...(this.bl||[]),...(this.bu||[])].forEach(t=>t&&t.dispose());
     this.rt=new THREE.WebGLRenderTarget(W,H,{type:HF,samples:this.msaa});if(this.nl){this.rt.depthTexture=new THREE.DepthTexture(W,H,THREE.UnsignedIntType);this.nl.size(W,H)}const rw=Math.max(2,Math.round(W*this.q.refl)),rh=Math.max(2,Math.round(H*this.q.refl));
-    this.rr=new THREE.WebGLRenderTarget(rw,rh,{type:HF,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});this.bl=[];this.bu=[];let a=W>>1,b=H>>1;for(let i=0;i<this.q.bloom;i++){a=Math.max(2,a);b=Math.max(2,b);this.bl.push(new THREE.WebGLRenderTarget(a,b,{type:HF,depthBuffer:false}));if(i<this.q.bloom-1)this.bu.push(new THREE.WebGLRenderTarget(a,b,{type:HF,depthBuffer:false}));a>>=1;b>>=1}
-    U.uRes.value.set(W,H);U.uRefl.value=this.rr.texture;U.uReflLod.value=Math.max(0,Math.log2(rw/420)+1.1);this.fin.uniforms.asp.value=w/h}
+    this.rr=new THREE.WebGLRenderTarget(rw,rh,{type:HF,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});this.bl=[];this.bu=[];let a=W>>(this.leicht?2:1),b=H>>(this.leicht?2:1);for(let i=0;i<this.q.bloom;i++){a=Math.max(2,a);b=Math.max(2,b);this.bl.push(new THREE.WebGLRenderTarget(a,b,{type:HF,depthBuffer:false}));if(i<this.q.bloom-1)this.bu.push(new THREE.WebGLRenderTarget(a,b,{type:HF,depthBuffer:false}));a>>=1;b>>=1}
+    if(this.leicht)[this.rt,...this.bl,...this.bu].forEach(kompakt);U.uRes.value.set(W,H);U.uRefl.value=this.rr.texture;U.uReflLod.value=Math.max(0,Math.log2(rw/420)+1.1);this.fin.uniforms.asp.value=w/h}
   // Schatten mit vier statt neun Proben; wirkt erst nach neuem Übersetzen der Materialien
   einfach(an){const t=an?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;if(this.R.shadowMap.type===t)return;this.R.shadowMap.type=t;this.scene.traverse(o=>{for(const m of[o.material].flat())if(m)m.needsUpdate=true})}
   pass(mat,to){this.quad.material=mat;this.R.setRenderTarget(to);this.R.render(this.quad,this.cam2)}

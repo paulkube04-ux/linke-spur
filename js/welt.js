@@ -1,6 +1,7 @@
 // Aufbau der sichtbaren Welt in 100-m-Abschnitten entlang der Strecke
 import * as THREE from 'three';
-import {U,roadMaterial,groundMaterial,treeMaterial,treeDepth,grasMaterial,weltMaterial,noiseTexture,withFog} from './stoffe.js';
+import {U,roadMaterial,groundMaterial,treeMaterial,treeDepth,grasMaterial,weltMaterial,noiseTexture,withFog,LEICHT} from './stoffe.js';
+import {strasseLeicht,bodenLeicht} from './leicht.js';
 import {partMaterial} from './autos.js';
 import {clamp,lerp,smooth,noise2,fbm,rng,canvas} from './util.js';
 import {DS,LANE,MED,EDGE_R,EDGE_L,HK,geo,hugel} from './strecke.js';
@@ -39,7 +40,7 @@ const pfeil=(x,X,Y,s,a)=>{x.save();x.translate(X,Y);x.rotate(a);x.scale(s,s);x.f
 
 export class Welt{
   constructor(scene,q){this.scene=scene;this.q=q;U.uNoise.value=noiseTexture();
-    this.matR=roadMaterial();this.matG=groundMaterial();this.matP=withFog(partMaterial());this.matW=withFog(weltMaterial(partMaterial()));this.matT=treeMaterial();this.matTD=treeDepth();this.matH=grasMaterial();
+    this.matR=LEICHT.an?strasseLeicht():roadMaterial();this.matG=LEICHT.an?bodenLeicht():groundMaterial();this.matP=withFog(partMaterial());this.matW=withFog(weltMaterial(partMaterial()));this.matT=treeMaterial();this.matTD=treeDepth();this.matH=grasMaterial();
     this.matL=new THREE.MeshBasicMaterial({vertexColors:true,fog:false});withFog(this.matL);
     this.tree=new THREE.PlaneGeometry(1,1);this.tree.translate(0,.5,0);
     this.chunks=new Map();this.queue=[];this.signMats=new Set();this.rotors=[];this.time=0;

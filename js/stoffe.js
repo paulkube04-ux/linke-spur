@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {rng,lerp,clamp,smooth,noise2} from './util.js';
 
 export const U={uTime:{value:0},uSun:{value:new THREE.Vector3(0,.2,-1)},uSunCol:{value:new THREE.Color()},uZen:{value:new THREE.Color()},uHor:{value:new THREE.Color()},uGlow:{value:new THREE.Color()},uAmb:{value:new THREE.Color()},
- uFogC:{value:new THREE.Color()},uFogD:{value:.0014},uWet:{value:.7},uNight:{value:0},uCloud:{value:.5},uHill:{value:.4},uAlp:{value:0},uRefl:{value:null},uReflOn:{value:0},uRes:{value:new THREE.Vector2(1,1)},uNoise:{value:null},uTunnel:{value:0},uCam:{value:new THREE.Vector3()},uHead:{value:new THREE.Vector4()},uHeadD:{value:new THREE.Vector4()},uFlash:{value:0},uGray:{value:0},uReflLod:{value:0},uWk0:{value:null},uWk1:{value:null},uWkM:{value:0},uWP:{value:new THREE.Vector4(0,0,.5,0)}};
+ uFogC:{value:new THREE.Color()},uFogD:{value:.0014},uWet:{value:.7},uNight:{value:0},uCloud:{value:.5},uHill:{value:.4},uAlp:{value:0},uRefl:{value:null},uReflOn:{value:0},uRes:{value:new THREE.Vector2(1,1)},uNoise:{value:null},uTunnel:{value:0},uCam:{value:new THREE.Vector3()},uHead:{value:new THREE.Vector4()},uHeadD:{value:new THREE.Vector4()},uFlash:{value:0},uGray:{value:0},uReflLod:{value:0},uWk0:{value:null},uWk1:{value:null},uWkM:{value:0},uBl0:{value:new THREE.Vector4()},uBl1:{value:new THREE.Vector4()},uWP:{value:new THREE.Vector4(0,0,.5,0)}};
 // Wolkendecke in km, gemeinsam für Himmel und Wolkenschatten; uWP: Wind x/z, Bedeckung, Schattenstärke
 export const DECKE=`float decke(sampler2D n,vec2 p,float c){p+=uWP.xy;float a=textureLod(n,p/21.,2.).b*.60+textureLod(n,p/6.7+.4,3.6).g*.40;return smoothstep(.70-c*.42,.93-c*.36,a);}`;
 
@@ -20,7 +20,7 @@ export function noiseTexture(){const n=512,d=new Uint8Array(n*n*4),r=rng(5);
   const mk=(b,o)=>{const l=[];for(let i=0;i<o;i++)l.push(grid(b<<i));return(x,y)=>{let s=0,a=.5,t=0;for(const f of l){s+=a*f(x,y);t+=a;a*=.55}return s/t}};
   const A=mk(128,3),B=mk(8,6),C=mk(4,7),D=mk(24,4);
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=(y*n+x)*4,u=x/n,v=y/n;d[i]=A(u,v)*255;d[i+1]=clamp((B(u,v)-.5)*1.7+.5)*255;d[i+2]=clamp((C(u,v)-.5)*1.9+.5)*255;d[i+3]=clamp((D(u,v)-.5)*1.6+.5)*255}
-  const t=new THREE.DataTexture(d,n,n);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true;return t}
+  const t=new THREE.DataTexture(d,n,n);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=LEICHT.an?2:8;t.needsUpdate=true;return t}
 
 export const SKY=`uniform vec3 uSun,uSunCol,uZen,uHor,uGlow,uFogC;uniform float uTime,uNight,uCloud,uHill,uAlp,uGray,uFlash;uniform sampler2D uNoise,uWk0,uWk1;uniform float uWkM;
 vec3 himmel(vec3 d,float disc){float h=max(d.y,0.);float s=max(dot(d,uSun),0.);
@@ -49,8 +49,8 @@ vec3 himmelBerge(vec3 d){vec3 c=himmel(d,1.);float a=atan(d.x,-d.z)/6.2831853;
   float g2=(.002+.032*uHill*grat(a+.31,6.));c=mix(c,mix(uFogC*.42,uFogC,.40),smoothstep(g2+.001,g2-.001,d.y));}
  return mix(c,uFogC,smoothstep(.012,-.004,d.y));}`;
 
-export function skyMaterial(){return new THREE.ShaderMaterial({uniforms:U,side:THREE.BackSide,depthWrite:false,depthTest:true,vertexShader:`varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`,
-  fragmentShader:SKY+`varying vec3 vD;void main(){gl_FragColor=vec4(max(himmelBerge(normalize(vD)),0.),1.);}`})}
+export function skyMaterial(sky=SKY){return new THREE.ShaderMaterial({uniforms:U,side:THREE.BackSide,depthWrite:false,depthTest:true,vertexShader:`varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}`,
+  fragmentShader:sky+`varying vec3 vD;void main(){gl_FragColor=vec4(max(himmelBerge(normalize(vD)),0.),1.);}`})}
 
 const FOG=`float fogF(vec3 wp){float d=length(wp-cameraPosition);return 1.-exp(-pow(d*uFogD,1.5));}`;
 // Sonnenlicht wird unter Wolken gedämpft

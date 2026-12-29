@@ -25,11 +25,11 @@ const stand0=()=>({geld:0,auto:'golf2',besitz:{golf2:{farbe:0,up:{}}},best:{euro
 let sp=stand0();try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.besitz)sp={...sp,cfg:s.cfg||{},...pruefe(s)}}catch(e){}
 const mobil=matchMedia('(pointer:coarse)').matches&&!matchMedia('(pointer:fine)').matches;
 const canvas=document.getElementById('bild');
-const R=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.NoToneMapping;R.info.autoReset=false;
+const R=new THREE.WebGLRenderer({canvas,antialias:false,depth:false,powerPreference:'high-performance'});R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.NoToneMapping;R.info.autoReset=false;
 let gpu='';function vorschlag(){let n='';try{const g=R.getContext(),x=g.getExtension('WEBGL_debug_renderer_info');n=x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):''}catch(e){}gpu=(n.match(/ANGLE \([^,]*, ([^,]*?)( Direct3D| OpenGL| \(0x|,|\))/)?.[1]||n).slice(0,60);if(mobil)return'niedrig';if(/swiftshader|llvmpipe/i.test(n))return'niedrig';if(/Apple M|RTX|Radeon (RX|Pro)|GTX 1[06]|GTX 9|Arc/i.test(n))return'hoch';return'mittel'}
 const cfg=sp.cfg={grafik:vorschlag(),lenkung:'spur',autogas:mobil,zeit:'lauf',wetter:'lauf',musik:true,ton:.8,...sp.cfg};
 // Schwache Grafikkarten bekommen einmalig die leichte Stufe, danach gilt die eigene Wahl
-const schwach=/Intel|UHD|Iris|Vega|610M|Radeon\(TM\) Graphics/i.test(gpu||(vorschlag(),gpu));if(schwach&&!cfg.leichtDa){cfg.grafik='leicht';cfg.leichtDa=1}
+const schwach=/Intel|UHD|Iris|Vega|610M|Radeon\(TM\) Graphics/i.test(gpu||(vorschlag(),gpu));if(schwach&&!(cfg.leichtDa>1)){cfg.grafik='leicht';cfg.leichtDa=2;if(cfg.spar)delete cfg.spar.leicht}
 if(STUFEN[q.get('g')])cfg.grafik=q.get('g');
 const stufe=cfg.grafik,einfach=stufe==='leicht'||stufe==='niedrig',Q={...STUFEN[stufe]};LEICHT.an=stufe==='leicht';document.documentElement.classList.toggle('leicht',LEICHT.an||schwach);if(LEICHT.an)R.shadowMap.enabled=false;if(q.has('dpr'))Q.dpr=+q.get('dpr');
 
@@ -38,7 +38,7 @@ const zeiten={tag:13.2,abend:18.35,nacht:22.6};
 
 class App{
   constructor(){this.sp=sp;this.cfg=cfg;this.gespielt=new Set();this.I={gas:false,brems:false,nitro:false,auto:false,x:0,links:0,rechts:0,tB:false,tN:false};this.gpu=gpu;this.uhr=q.has('uhr')?+q.get('uhr'):17.6;this.regen=q.has('regen')?+q.get('regen'):0;this.regenZiel=this.regen;this.wetterT=55;this.nass=this.regen>0?1:.25;this.wolken=.45;this.wagen={};this.bild={};this.fps=60;this.langsam=0;this.weiterN=0}
-  async start(){await lade(.05,'Verkehr rollt an');const[daten]=await Promise.all([holen('verkehr'),texturenLaden(einfach?4:12)]);await lade(.3,'Autobahn wird gebaut');
+  async start(){await lade(.05,'Verkehr rollt an');const[daten]=await Promise.all([holen('verkehr'),texturenLaden(LEICHT.an?2:einfach?4:12)]);await lade(.3,'Autobahn wird gebaut');
     const sc=this.sc=new THREE.Scene();this.B=new Bild(R,sc,Q);this.welt=new Welt(sc,Q);const matP=this.welt.matP;const dyn=this.B.cube?this.B.cube.texture:null;
     const sun=this.sun=new THREE.DirectionalLight();sun.castShadow=true;sun.shadow.mapSize.set(Q.shadow,Q.shadow);const e=this.schattenE=Q.shadow>2100?78:Q.shadow>1100?62:46;Object.assign(sun.shadow.camera,{left:-e,right:e,top:e,bottom:-e,near:10,far:460});sun.shadow.bias=-.0004;sun.shadow.normalBias=.035;sc.add(sun,sun.target);if(LEICHT.an)sun.castShadow=false;
     this.scheinw=new THREE.SpotLight('#fff3e0',0,120,.42,.7,1.3);sc.add(this.scheinw,this.scheinw.target);if(LEICHT.an)this.scheinw.visible=false;const bl=[0,1].map(()=>{const l=new THREE.PointLight('#2a62ff',0,42,1.6);l.userData={o:null,t:0};sc.add(l);return l});
@@ -46,7 +46,7 @@ class App{
     await lade(.5,'Dein Auto wird gewaschen');
     this.ui=new UI(this);this.ui.handy(mobil);this.klang=new Klang();this.klang.vol=cfg.ton;this.klang.mus=cfg.musik;
     this.S=new Spiel({scene:sc,welt:this.welt,fuhr:this.fuhr,part:new Partikel(sc),regen:new Regen(sc,einfach?600:1300),klang:this.klang,dinge:new Dinge(sc,matP),ui:this.ui,cfg,q:Q,bl,dichte:einfach?.5:1});
-    await this.setzeAuto(sp.auto);await lade(.7,'Kreuze werden gelegt');this.groesse();addEventListener('resize',()=>this.groesse());this.neuStart();this.himmel(0,true);this.S.zeichne(0);this.weltFertig();this.regler=new Regler(this.B,Q,this,q.has('spar')?+q.get('spar'):cfg.spar?.[stufe]??(stufe==='hoch'?0:LEICHT.an?6:schwach?5:1));await lade(.88,'Tank voll');
+    await this.setzeAuto(sp.auto);await lade(.7,'Kreuze werden gelegt');this.groesse();addEventListener('resize',()=>this.groesse());this.neuStart();this.himmel(0,true);this.S.zeichne(0);this.weltFertig();this.regler=new Regler(this.B,Q,this,q.has('spar')?+q.get('spar'):cfg.spar?.[stufe]??(stufe==='hoch'?0:LEICHT.an?7:schwach?5:1));await lade(.88,'Tank voll');
     R.setRenderTarget(this.B.rt);R.compile(this.sc,this.S.cam);R.setRenderTarget(null);this.eingabe();this.ui.startbild();this.bildZeigen(.016,true);await lade(1);document.getElementById('laden').classList.add('weg');this.bereit=true;this.vor=performance.now();if(!q.has('hand'))requestAnimationFrame(t=>this.schleife(t));AUTOS.filter(a=>sp.besitz[a.k]).forEach(a=>holen(a.k).catch(()=>{}))}
   weltFertig(){let n=0;const S=this.S;do n=this.welt.update(S.J,S.R,S.p.s,S.cm,60);while(n)}
   /* ---------- Autos ---------- */
@@ -95,7 +95,7 @@ class App{
     const h=this.uhr,[lg,lf]=this.S.ortFrac(),l=geo(lg.arc,lf);const dek=.18,br=l[1]*Math.PI/180,st=(h-13)/12*Math.PI;const el=Math.asin(Math.sin(br)*Math.sin(dek)+Math.cos(br)*Math.cos(dek)*Math.cos(st))*180/Math.PI,az=Math.PI+Math.atan2(Math.sin(st),Math.cos(st)*Math.sin(br)-Math.tan(dek)*Math.cos(br));
     const s=this.sky=setSky(el,az,this.regen,this.wolken);U.uWet.value=this.nass;const la=l[1];U.uAlp.value=damp(U.uAlp.value,smooth(48.6,47.7,la),sofort?99:.2,dt||1);U.uHill.value=damp(U.uHill.value,la>53?.12:la>52?.25:la>50.8?.6:.7,sofort?99:.2,dt||1);
     const sig=Math.round(el*2.5)+'|'+Math.round(this.regen*8)+'|'+Math.round(this.wolken*5);this.envT=(this.envT||0)-dt;if(sofort||sig!==this.sig&&this.envT<0){this.sig=sig;this.envT=2.5;this.B.env(sofort)}return s}
-  licht(){const S=this.S,p=S.p,q=S.R.pos(p.s,p.d,0,{}),sun=this.sun,tu=S.tunnel||0;sun.color.copy(U.uSunCol.value);sun.intensity=1.12;const v=S.aktiv?26:4;const g=this.schattenE*2/sun.shadow.mapSize.x*6;const tx=Math.round((q.x+Math.sin(q.h)*v)/g)*g,tz=Math.round((q.z-Math.cos(q.h)*v)/g)*g;sun.target.position.set(tx,q.y,tz);sun.position.copy(sun.target.position).addScaledVector(U.uSun.value,220);sun.updateMatrixWorld();sun.target.updateMatrixWorld();
+  licht(){const S=this.S,p=S.p,q=S.R.pos(p.s,p.d,0,{}),sun=this.sun,tu=S.tunnel||0;if(LEICHT.an)S.bl.forEach((l,i)=>U[i?"uBl1":"uBl0"].value.set(l.position.x,l.position.y,l.position.z,l.intensity));sun.color.copy(U.uSunCol.value);sun.intensity=1.12;const v=S.aktiv?26:4;const g=this.schattenE*2/sun.shadow.mapSize.x*6;const tx=Math.round((q.x+Math.sin(q.h)*v)/g)*g,tz=Math.round((q.z-Math.cos(q.h)*v)/g)*g;sun.target.position.set(tx,q.y,tz);sun.position.copy(sun.target.position).addScaledVector(U.uSun.value,220);sun.updateMatrixWorld();sun.target.updateMatrixWorld();
     const n=Math.max(U.uNight.value,tu*.5),L=this.scheinw,h=q.h+p.yaw;L.intensity=n*260;L.position.set(q.x+Math.sin(h)*1.6,q.y+.75,q.z-Math.cos(h)*1.6);L.target.position.set(q.x+Math.sin(h)*40,q.y+.2,q.z-Math.cos(h)*40);L.updateMatrixWorld();L.target.updateMatrixWorld()}
   schattenGroesse(n){const s=this.sun.shadow;if(s.mapSize.x===n)return;s.mapSize.set(n,n);s.map?.dispose();s.map=null}
   merke(s){(cfg.spar??={})[stufe]=s;this.speichern()}
