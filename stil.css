@@ -43,6 +43,13 @@ h1,h2,h3{font-weight:800;line-height:1.02;text-wrap:balance}
 .tacho{position:absolute;right:calc(var(--rand) + var(--r));bottom:calc(var(--rand) + var(--u));width:clamp(170px,19vw,250px);aspect-ratio:1}
 .karte{position:absolute;left:calc(var(--rand) + var(--l));bottom:calc(var(--rand) + var(--u));width:clamp(130px,15vw,196px);aspect-ratio:1;border-radius:12px;overflow:hidden;border:2px solid rgba(255,255,255,.55);background:#10202a}
 .karte canvas,.tacho canvas{width:100%;height:100%;display:block}
+.spuren{position:absolute;left:50%;top:calc(27% + var(--o));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;background:rgba(6,9,14,.72);border:2px solid rgba(255,255,255,.55)}.spuren b{font-size:18px}.spuren.jetzt{border-color:#ff3d2e;animation:warn .4s infinite alternate}@keyframes warn{to{background:rgba(150,12,12,.85)}}
+.spuren div{display:flex;gap:6px}.spuren i{position:relative;width:38px;height:44px;border-radius:6px;display:grid;place-items:center;font:800 27px/1 "Barlow Semi Condensed",Arial;color:#fff}.spuren i.zu{background:#c8161d}.spuren i.zu:before{content:'✕'}.spuren i.frei{background:#12a04a}.spuren i.frei:before{content:'↑'}.spuren i.ich{outline:3px solid #ffc21a;outline-offset:1px}
+.nitro{--f:#2b8cff;position:absolute;left:50%;bottom:calc(var(--rand) + var(--u));transform:translateX(-50%);width:min(400px,38vw);display:flex;align-items:center;gap:10px;opacity:.55;transition:opacity .2s}.nitro.bereit,.nitro.an{opacity:1}
+.nitro b{font-weight:800;font-size:19px;min-width:62px;text-align:right;color:#fff;text-shadow:0 1px 5px #000}.nitro.an b{color:var(--f)}
+.leiste{position:relative;flex:1;height:16px;border-radius:4px;transform:skewX(-18deg);background:rgba(6,9,14,.66);border:1.5px solid rgba(255,255,255,.7);overflow:hidden}.leiste i{position:absolute;inset:0;transform-origin:0 50%;background:var(--f);box-shadow:0 0 14px var(--f)}
+.leiste u{position:absolute;top:0;bottom:0;background:rgba(255,30,30,.85);border:solid #fff;border-width:0 2px}.nitro.jetzt .leiste{border-color:#ff3d2e;box-shadow:0 0 0 3px #ff3d2e,0 0 22px #ff3d2e}.nitro.leer{animation:ruettel .3s}@keyframes ruettel{25%{margin-left:-7px}75%{margin-left:7px}}
+.stufe{font-size:clamp(26px,3.6vw,46px);font-weight:800;font-style:italic;color:#fff;text-shadow:0 0 18px var(--f),0 0 4px var(--f),0 2px 6px rgba(0,0,0,.7);animation:stufe 1.25s forwards;white-space:nowrap}.stufe small{font-size:.55em;color:var(--gelb)}@keyframes stufe{0%{transform:scale(1.7);opacity:0}14%{transform:scale(1);opacity:1}75%{opacity:1}100%{transform:scale(1.06);opacity:0}}
 .fest{position:absolute;left:50%;bottom:calc(12% + var(--u));transform:translateX(-50%);width:min(340px,62vw);text-align:center;font-weight:800;font-size:19px;text-shadow:0 1px 6px #000;transition:opacity .2s}
 .fest div{height:12px;border-radius:6px;background:rgba(0,0,0,.55);margin-top:5px;overflow:hidden;border:1.5px solid rgba(255,255,255,.6)}.fest i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1c6bff,var(--rot))}
 .eff{display:flex;gap:7px}.eff div{width:44px;height:44px;border-radius:50%;padding:4px;background:conic-gradient(#fff var(--p),rgba(255,255,255,.2) 0)}.eff canvas{width:100%;height:100%;display:block}
@@ -54,7 +61,7 @@ h1,h2,h3{font-weight:800;line-height:1.02;text-wrap:balance}
 .handy .touch{display:block}.touch button{position:absolute;bottom:calc(20px + var(--u));width:92px;height:92px;border-radius:50%;border:2.5px solid rgba(255,255,255,.65);background:rgba(9,13,19,.45);font-weight:700;font-size:17px;touch-action:none}
 .touch button.an{background:rgba(255,255,255,.35)}.touch .br{left:calc(18px + var(--l))}.touch .ni{right:calc(18px + var(--r))}
 .handy .karte{bottom:auto;top:calc(var(--rand) + var(--o) + 128px);width:104px}.handy .tacho{bottom:calc(126px + var(--u));width:150px}
-.handy .fest{bottom:calc(140px + var(--u))}
+.handy .nitro{bottom:calc(58px + var(--u));width:calc(100vw - 250px);max-width:400px}.handy .nitro b{display:none}.handy .fest{bottom:calc(140px + var(--u))}
 /* Menüs */
 .seite{position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(var(--rand) + var(--o)) calc(var(--rand) + var(--r)) calc(var(--rand) + var(--u)) calc(var(--rand) + var(--l));animation:auf .35s}
 @keyframes auf{from{opacity:0}}

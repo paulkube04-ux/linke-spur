@@ -1,4 +1,5 @@
 // Oberfläche: Startbild, Karte, Garage, Anzeigen, Abschluss, Einstellungen
+import {NI,MIN} from './nitro.js';
 import {EDGES,OUTLINE,CITIES,NODES} from '../data/netz.js';
 import {node,geo,heading,ziele} from './strecke.js';
 import {AUTOS,FARBEN,TEILE,preisTeil,werte,QUELLEN,AUFTRAEGE} from './katalog.js';
@@ -21,16 +22,18 @@ export class UI{
     h.innerHTML=`<div class="blitz"></div><div class="warn li"></div><div class="warn re"></div>
      <div class="ol"><div class="schild weg-schild"><span class="nr" id="hNr">9</span><span id="hZiel"></span></div><div class="schild kreuz weg" id="hKr"><div class="oben"><span id="kN"></span><b class="zahl" id="kD"></b></div><div class="ziel">${I.ab}<span id="kZ"></span></div></div></div>
      <div class="or"><div class="reihe" id="hKn"></div><div class="geld zahl" id="hG">0 €</div><div class="sterne" id="hS">${'<i></i>'.repeat(5)}</div><div class="neben zahl" id="hK"></div><div class="eff" id="hE"></div></div>
-     <div class="mitte" id="hM" aria-live="polite"></div><div class="fest" id="hF" style="opacity:0">Festnahme droht, gib Gas!<div><i></i></div></div>
+     <div class="mitte" id="hM" aria-live="polite"></div><div class="spuren weg" id="hSp"><b class="zahl"></b><div><i></i><i></i><i></i><i></i></div></div><div class="nitro" id="hNi"><b></b><div class="leiste"><i></i><u></u></div></div><div class="fest" id="hF" style="opacity:0">Festnahme droht, gib Gas!<div><i></i></div></div>
      <div class="karte"><canvas width="392" height="392"></canvas></div><div class="tacho"><canvas width="500" height="500"></canvas></div>`;
-    const q=s=>h.querySelector(s);this.e={nr:q('#hNr'),ziel:q('#hZiel'),kr:q('#hKr'),kN:q('#kN'),kD:q('#kD'),kZ:q('#kZ'),g:q('#hG'),s:[...q('#hS').children],sw:q('#hS'),k:q('#hK'),eff:q('#hE'),m:q('#hM'),f:q('#hF'),fb:q('#hF i'),li:q('.warn.li'),re:q('.warn.re'),bl:q('.blitz'),karte:q('.karte canvas').getContext('2d'),tacho:q('.tacho canvas').getContext('2d')};
+    const q=s=>h.querySelector(s);this.e={nr:q('#hNr'),ziel:q('#hZiel'),kr:q('#hKr'),kN:q('#kN'),kD:q('#kD'),kZ:q('#kZ'),g:q('#hG'),s:[...q('#hS').children],sw:q('#hS'),k:q('#hK'),eff:q('#hE'),m:q('#hM'),sp:q('#hSp'),spD:q('#hSp b'),spI:[...q('#hSp').querySelectorAll('i')],ni:q('#hNi'),nb:q('#hNi i'),nz:q('#hNi u'),nt:q('#hNi b'),f:q('#hF'),fb:q('#hF i'),li:q('.warn.li'),re:q('.warn.re'),bl:q('.blitz'),karte:q('.karte canvas').getContext('2d'),tacho:q('.tacho canvas').getContext('2d')};
     q('#hKn').append(this.knopf('knopf',I.kamera,()=>this.app.kamera(),'Kamera wechseln'),this.knopf('knopf',I.pause,()=>this.app.pause(true),'Pause'));
     const t=el('div','touch');h.append(t);const hold=(k,txt,an)=>{const b=el('button',k,txt);b.type='button';const s=v=>e=>{e.preventDefault();e.stopPropagation();b.classList.toggle('an',v);an(v)};b.addEventListener('pointerdown',s(true));for(const x of['pointerup','pointercancel','pointerleave'])b.addEventListener(x,s(false));t.append(b)};
-    hold('br','Bremse',v=>this.app.I.tB=v);hold('ni','Nitro',v=>this.app.I.tN=v);this.effN={}}
+    hold('br','Bremse',v=>this.app.I.tB=v);hold('ni','Nitro',v=>{if(v)this.app.I.nTap=(this.app.I.nTap||0)+1});this.effN={}}
   handy(an){document.body.classList.toggle('handy',an)}
   zeig(s){this.seite?.remove();this.seite=s;if(s)this.w.append(s);this.hud.classList.toggle('weg',!!s)}
   /* ---------- Rückrufe aus dem Spiel ---------- */
   melde(t,u='',f='blau'){const d=el('div','meldung '+f,`<b>${t}</b>${u?`<span>${u}</span>`:''}`);[...this.e.m.querySelectorAll('.meldung')].forEach(x=>x.remove());this.e.m.prepend(d);setTimeout(()=>d.remove(),u?2900:2100)}
+  nitro(N,u){const d=el('div','stufe',`${N.n}${u?` <small>${u}</small>`:''}`);d.style.setProperty('--f',N.css);[...this.e.m.querySelectorAll('.stufe')].forEach(x=>x.remove());this.e.m.append(d);setTimeout(()=>d.remove(),1250)}
+  leer(){const n=this.e.ni;n.classList.remove('leer');void n.offsetWidth;n.classList.add('leer')}
   pop(t){const p=this.e.m.querySelectorAll('.pop');if(p.length>1)p[0].remove();const d=el('div','pop zahl',t);this.e.m.append(d);setTimeout(()=>d.remove(),1150)}
   warnung(r){const w=r<0?this.e.li:this.e.re;w.classList.remove('an');void w.offsetWidth;w.classList.add('an')}
   foto(k){this.app.fotoWunsch=Math.round(k)}
@@ -44,15 +47,16 @@ export class UI{
     const x=S.J.exitAhead(S.R,p.s),d=x?x.sG-p.s:1e9;e.kr.classList.toggle('weg',d>1500);if(d<=1500){const j=d<420;e.kr.classList.toggle('jetzt',j);set(e.kN,x.K.leg.o.n.n);set(e.kD,d>1000?(d/1000).toFixed(1).replace('.',',')+' km':Math.max(0,Math.round(d/50)*50)+' m');const h=nr(x.o.e.r)+' '+(x.z[0]?.n||'');if(this.kh!==h+j){this.kh=h+j;e.kZ.innerHTML=h+(j?'<br><small>Jetzt ganz nach rechts!</small>':'')}}
     const f=S.ende?0:S.fest;e.f.style.opacity=f>.04?1:0;e.fb.style.width=f*100+'%';
     for(const k of['magnet','schild','gasse']){const v=S.eff[k],m={magnet:12,schild:14,gasse:9}[k];let n=this.effN[k];if(v>0){if(!n){n=this.effN[k]=el('div');n.append(icon(k,96));e.eff.append(n)}n.style.setProperty('--p',v/m*100+'%')}else if(n){n.remove();delete this.effN[k]}}
-    e.bl.style.opacity=S.blitz*.85;this.tacho(S);if(this.t-(this.kt||-1)>.2){this.kt=this.t;this.mini(S)}}
+    e.bl.style.opacity=S.blitz*.85;{const H=S.hindernis();e.sp.classList.toggle('weg',!H);if(H){const m=H.s-p.s;set(e.spD,(H.nagel?'Nagelband ':'Sperre ')+Math.max(0,Math.round(m/10)*10)+' m');e.sp.classList.toggle('jetzt',m<220&&H.zu.includes(p.lane));e.spI.forEach((x,i)=>{x.className=(H.zu.includes(i)?'zu':'frei')+(p.lane===i?' ich':'');x.style.display=i<3||!H.nagel||p.lane===3?'':'none'})}}
+    {const b=p.ni,l=b?.l||0,n=e.ni;e.nb.style.transform=`scaleX(${clamp(p.nitro)})`;if(this.nl!==l){this.nl=l;n.style.setProperty('--f',l?NI[l].css:'#2b8cff');n.classList.toggle('an',!!l);e.nz.style.display=l===1?'':'none';if(l===1){e.nz.style.left=b.z1*100+'%';e.nz.style.width=(b.z0-b.z1)*100+'%'}set(e.nt,['Nitro','×1','×2','×3','Perfekt'][l])}n.classList.toggle('jetzt',l===1&&p.nitro<=b.z0&&p.nitro>=b.z1);n.classList.toggle('bereit',!l&&p.nitro>=MIN)}this.tacho(S);if(this.t-(this.kt||-1)>.2){this.kt=this.t;this.mini(S)}}
   tacho(S){const x=this.e.tacho,p=S.p,W=500,c=250;x.clearRect(0,0,W,W);const mx=Math.max(240,Math.ceil((S.W.vmax*1.16+10)/40)*40),a0=.75*Math.PI,a1=2.25*Math.PI,A=v=>lerp(a0,a1,clamp(v/mx));const v=p.v*3.6;
     const g=x.createRadialGradient(c,c,60,c,c,244);g.addColorStop(0,'rgba(6,9,14,.86)');g.addColorStop(.86,'rgba(6,9,14,.72)');g.addColorStop(1,'rgba(6,9,14,0)');x.fillStyle=g;x.beginPath();x.arc(c,c,244,0,7);x.fill();
-    x.lineCap='butt';x.lineWidth=15;x.strokeStyle='rgba(255,255,255,.13)';x.beginPath();x.arc(c,c,222,a0,a1);x.stroke();x.strokeStyle=S.nitroAn?'#7fdcff':'#2b8cff';x.beginPath();x.arc(c,c,222,a0,lerp(a0,a1,p.nitro));x.stroke();
+    x.lineCap='butt';x.lineWidth=15;x.strokeStyle='rgba(255,255,255,.13)';x.beginPath();x.arc(c,c,222,a0,a1);x.stroke();x.strokeStyle=S.nitroAn?NI[p.ni.l].css:'#2b8cff';x.beginPath();x.arc(c,c,222,a0,lerp(a0,a1,p.nitro));x.stroke();
     x.textAlign='center';x.textBaseline='middle';x.font='600 27px "Barlow Semi Condensed",Arial';for(let k=0;k<=mx;k+=20){const a=A(k),L=k%40===0,r0=L?178:188;x.strokeStyle=k>=110?'#fff':'#ff5a52';x.lineWidth=L?5:3;x.beginPath();x.moveTo(c+Math.cos(a)*r0,c+Math.sin(a)*r0);x.lineTo(c+Math.cos(a)*204,c+Math.sin(a)*204);x.stroke();if(L){x.fillStyle='#dfe7f0';x.fillText(k,c+Math.cos(a)*150,c+Math.sin(a)*150)}}
     const a=A(v);x.strokeStyle='#ff3d2e';x.lineWidth=8;x.lineCap='round';x.beginPath();x.moveTo(c+Math.cos(a)*92,c+Math.sin(a)*92);x.lineTo(c+Math.cos(a)*198,c+Math.sin(a)*198);x.stroke();
     x.fillStyle='#fff';x.font='800 108px "Barlow Semi Condensed",Arial';x.fillText(Math.round(v),c,c+4);x.font='600 28px "Barlow Semi Condensed",Arial';x.fillStyle='#aeb9c7';x.fillText('km/h',c,c+72);
     const n=p.hpMax,w=Math.min(34,190/n-7);for(let i=0;i<n;i++){x.fillStyle=i<p.hp?(p.hp<=1?'#ff3d2e':'#37d07f'):'rgba(255,255,255,.18)';x.beginPath();x.roundRect(c-(n*(w+7)-7)/2+i*(w+7),c+112,w,14,5);x.fill()}
-    x.font='700 25px "Barlow Semi Condensed",Arial';x.fillStyle=S.nitroAn?'#7fdcff':'#8fb6e6';x.fillText('NITRO',c,c+168)}
+    x.font='700 25px "Barlow Semi Condensed",Arial';x.fillStyle=S.nitroAn?NI[p.ni.l].css:'#8fb6e6';x.fillText('NITRO',c,c+168)}
   /* ---------- Karten ---------- */
   mini(S){const x=this.e.karte,W=392,[l,f]=S.ortFrac(),[lo,la]=geo(l.arc,f),k=230,cy=PR(la);const X=a=>W/2+(a-lo)*k,Y=b=>W/2-(PR(b)-cy)*k;x.fillStyle='#13241c';x.fillRect(0,0,W,W);x.lineCap=x.lineJoin='round';
     const R=W/k*.75;const near=EDGES.filter(e=>e.p.some(p=>Math.abs(p[0]-lo)<R*1.6&&Math.abs(p[1]-la)<R));

@@ -1,6 +1,6 @@
 // Aufbau der sichtbaren Welt in 100-m-Abschnitten entlang der Strecke
 import * as THREE from 'three';
-import {U,roadMaterial,groundMaterial,treeAtlas,treeMaterial,treeDepth,noiseTexture,withFog} from './stoffe.js';
+import {U,roadMaterial,groundMaterial,treeMaterial,treeDepth,grasMaterial,weltMaterial,noiseTexture,withFog} from './stoffe.js';
 import {partMaterial} from './autos.js';
 import {clamp,lerp,smooth,noise2,fbm,rng,canvas} from './util.js';
 import {DS,LANE,MED,EDGE_R,EDGE_L,HK,geo,hugel} from './strecke.js';
@@ -39,7 +39,7 @@ const pfeil=(x,X,Y,s,a)=>{x.save();x.translate(X,Y);x.rotate(a);x.scale(s,s);x.f
 
 export class Welt{
   constructor(scene,q){this.scene=scene;this.q=q;U.uNoise.value=noiseTexture();
-    this.matR=roadMaterial();this.matG=groundMaterial();this.matP=withFog(partMaterial());const ta=treeAtlas();this.matT=treeMaterial(ta);this.matTD=treeDepth(ta);
+    this.matR=roadMaterial();this.matG=groundMaterial();this.matP=withFog(partMaterial());this.matW=withFog(weltMaterial(partMaterial()));this.matT=treeMaterial();this.matTD=treeDepth();this.matH=grasMaterial();
     this.matL=new THREE.MeshBasicMaterial({vertexColors:true,fog:false});withFog(this.matL);
     this.tree=new THREE.PlaneGeometry(1,1);this.tree.translate(0,.5,0);
     this.chunks=new Map();this.queue=[];this.signMats=new Set();this.rotors=[];this.time=0;
@@ -56,6 +56,7 @@ export class Welt{
     const miss=[...want].filter(([k])=>!this.chunks.has(k)).sort((a,b)=>a[1][2]-b[1][2]);
     for(const[k,[RR,i]]of miss.slice(0,budget)){const c=this.bau(reise,RR,i);c.R=RR;c.i=i;this.chunks.set(k,c);this.scene.add(c.g)}
     for(const[k,c]of this.chunks)if(!want.has(k)){const d=Math.hypot(c.m.x-cam.x,c.m.z-cam.z);if(d>950||(c.R===R&&c.i*CH<s-420)){this.weg(c);this.chunks.delete(k)}}
+    for(const c of this.chunks.values())if(c.gr)c.gr.visible=Math.hypot(c.m.x-cam.x,c.m.z-cam.z)<185;
     return miss.length}
   /* Ein Abschnitt */
   bau(J,R,i){const sa=i*CH,sb=Math.min(sa+CH,R.len);const o=R.at(sa,{}),g=new THREE.Group();g.position.set(o.x,o.y,o.z);const m=R.at((sa+sb)/2,{});
@@ -66,9 +67,9 @@ export class Welt{
     if(rp[1]-rp[0]>.5)this.rampenrand(P,R,rp);
     if((R.sM&&sa<R.sTer)||R.quer)this.damm(g,o,P,R,sa,Math.min(sb,R.quer?1e9:R.sTer+1),ramp);
     const leg=R.quer?null:J.legAt(R,sa+50);
-    if(ter[1]-ter[0]>.5){this.land(g,o,J,R,ter,leg,c);this.baeume(g,o,J,R,ter,leg,r,c);this.beiwerk(P,L,J,R,ter,leg,r,g,c)}
+    if(ter[1]-ter[0]>.5){this.land(g,o,J,R,ter,leg,c);this.baeume(g,o,J,R,ter,leg,r,c);this.halme(g,o,J,R,ter,leg,rng(R.id*131+i*17+5),c);this.beiwerk(P,L,J,R,ter,leg,r,g,c)}
     if(!R.quer){this.tunnel(P,L,R,[sa,sb]);this.schilder(g,o,P,J,R,sa,sb)}
-    for(const[b,mat]of[[P,this.matP],[L,this.matL]]){const me=b.mesh(mat);if(me){if(b===L)me.castShadow=me.receiveShadow=false;g.add(me)}}
+    for(const[b,mat]of[[P,this.matW],[L,this.matL]]){const me=b.mesh(mat);if(me){if(b===L)me.castShadow=me.receiveShadow=false;g.add(me)}}
     g.updateMatrixWorld(true);g.traverse(o=>{o.matrixAutoUpdate=!!o.userData.dreh});return c}
   fahrbahn(g,o,R,rp,full){const pos=[],nor=[],rd=[],tu=[],idx=[];const base=Math.floor(full[0]/180)*180;const q={};
     const tun=s=>{let t=0;for(const T of R.tun)t=Math.max(t,smooth(T.a-1,T.a+14,s)*smooth(T.b+1,T.b-14,s));return t};
@@ -138,11 +139,17 @@ export class Welt{
   baeume(g,o,J,R,[a,b],leg,r,c){const tr=[],ty=[],nadel=leg.hill>.6?.62:.4;const D=this.q.trees;let ymax=0;
     for(const side of[1,-1]){const m=Math.round((side>0?62:34)*D);for(let i=0;i<m;i++){const s=lerp(a,b,r()),w=this.wald(J,R,s,side);let e;if(r()<w)e=13+Math.pow(r(),1.5)*95;else{if(r()>.16)continue;e=12+Math.pow(r(),1.2)*260}
         if(R.tun.some(T=>s>T.a-6&&s<T.b+6)&&e<30)continue;const p=c.h(s,side,e);if(!this.frei(R,p[0],p[2]))continue;
-        const k=r()<nadel?(r()<.8?0:2):(r()<.75?1:3);const h=(k===0?13+r()*11:k===2?13+r()*7:10+r()*9)*(e<18?.75:1);tr.push(p[0]-o.x,p[1]-o.y-.3,p[2]-o.z,h);ty.push(k,r()<.5?1:0)}
+        const k=r()<nadel?(r()<.8?0:2):(r()<.75?1:3);const h=(k===0?13+r()*11:k===2?13+r()*7:10+r()*9)*(e<18?.75:1);tr.push(p[0]-o.x,p[1]-o.y-.3,p[2]-o.z,h);ty.push(k*2+(r()<.5?1:0),r()<.5?1:0)}
       // Büsche hinter der Planke
-      const bb=Math.round(10*D);for(let i=0;i<bb;i++){const s=lerp(a,b,r());if(R.tun.some(T=>s>T.a-6&&s<T.b+6))continue;const e=4.2+r()*4,p=c.h(s,side,e);if(!this.frei(R,p[0],p[2])||noise2(s/60,side*9+3)<.45)continue;tr.push(p[0]-o.x,p[1]-o.y-.9,p[2]-o.z,2.6+r()*2.2);ty.push(1,r()<.5?1:0)}}
+      const bb=Math.round(10*D);for(let i=0;i<bb;i++){const s=lerp(a,b,r());if(R.tun.some(T=>s>T.a-6&&s<T.b+6))continue;const e=4.2+r()*4,p=c.h(s,side,e);if(!this.frei(R,p[0],p[2])||noise2(s/60,side*9+3)<.45)continue;tr.push(p[0]-o.x,p[1]-o.y-.9,p[2]-o.z,2.6+r()*2.2);ty.push(2+(r()<.5?1:0),r()<.5?1:0)}}
     if(!ty.length)return;const G=new THREE.InstancedBufferGeometry();G.index=this.tree.index;G.attributes.position=this.tree.attributes.position;G.instanceCount=ty.length/2;G.setAttribute('aTr',new THREE.InstancedBufferAttribute(new Float32Array(tr),4));G.setAttribute('aTy',new THREE.InstancedBufferAttribute(new Float32Array(ty),2));
     G.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,10,0),330);const me=new THREE.Mesh(G,this.matT);me.castShadow=true;me.customDepthMaterial=this.matTD;g.add(me)}
+  // Grasbüschel: tausende Instanzen in einem Zeichenaufruf je Abschnitt
+  halme(g,o,J,R,[a,b],leg,r,c){const m=Math.round(this.q.halme*(b-a)/CH),tr=[],ty=[];if(!m)return;for(const side of[1,-1])for(let i=0;i<m;i++){const s=lerp(a,b,r()),e=.95+Math.pow(r(),1.6)*(side>0?13:8);if(R.tun.some(T=>s>T.a-3&&s<T.b+3))continue;
+      const d=noise2(s/9+side*5,e/3+R.id);if(d<.30+.3*r())continue;const p=c.h(s,side,e);if(!this.frei(R,p[0],p[2]))continue;const hoch=smooth(1.2,4.5,e),t=r(),bl=noise2(s/38,side*4+R.id*1.7);const k=bl>.66&&t<.5?3:t<.42?0:t<.74?1:t<.90?2:0;
+      tr.push(p[0]-o.x,p[1]-o.y-.05,p[2]-o.z,lerp(.26,.78,hoch)*(.7+.6*r())*(k===3?.8:1));ty.push(k,r()<.5?1:0)}
+    if(!ty.length)return;const G=new THREE.InstancedBufferGeometry();G.index=this.tree.index;G.attributes.position=this.tree.attributes.position;G.instanceCount=ty.length/2;G.setAttribute('aTr',new THREE.InstancedBufferAttribute(new Float32Array(tr),4));G.setAttribute('aTy',new THREE.InstancedBufferAttribute(new Float32Array(ty),2));
+    G.boundingSphere=new THREE.Sphere(new THREE.Vector3(),130);const me=new THREE.Mesh(G,this.matH);me.layers.set(2);me.visible=false;c.gr=me;g.add(me)}
   beiwerk(P,L,J,R,[a,b],leg,r,g,c){const zone=s=>J.flat(R,s)<.35||R.tun.some(T=>s>T.a-70&&s<T.b+70);
     // Feldwegbrücke
     for(let s=Math.ceil(a);s<b;s+=1)if(s%900===430&&!zone(s)&&!(R.sM&&s<R.sFree+100)&&noise2(s,R.id*2.2+3)>.28){const y=6.1;P.box(R,s,MED,y,64,1.0,7.5,BETON,.85);for(const z of[-3.6,3.6])P.box(R,s+z,MED,y+1,64,.95,.12,[.10,.20,.16],.5,.3);

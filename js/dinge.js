@@ -22,7 +22,17 @@ export class Dinge{
     this.nb=[0,1].map(()=>{const m=new THREE.Mesh(merge(gs),matP);m.visible=false;m.castShadow=true;scene.add(m);return m});
     // Pylonen
     const pg=[box(.42,.04,.42,0,.02,0,[.04,.04,.04],.8)];for(const[a,b,h0,h1,cc]of[[.17,.13,.04,.28,[.75,.12,.01]],[.13,.095,.28,.44,[.85,.85,.83]],[.095,.05,.44,.72,[.75,.12,.01]]]){const k=new THREE.CylinderGeometry(b,a,h1-h0,12,1,true).toNonIndexed();k.translate(0,(h0+h1)/2,0);pg.push(tint(k,cc,.5,0))}this.py=new THREE.InstancedMesh(merge(pg),matP,24);this.py.frustumCulled=false;this.py.castShadow=true;scene.add(this.py);
+    // Warnfackeln und Spurzeichen: von weitem sichtbar, auch nachts
+    const zei=(f,z)=>{const[c,x]=canvas(128,128);x.beginPath();x.arc(64,64,56,0,7);x.fillStyle=f;x.fill();x.lineWidth=7;x.strokeStyle='#fff';x.stroke();x.lineWidth=15;x.lineCap='round';x.lineJoin='round';x.beginPath();z(x);x.stroke();const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t};
+    const tx=zei('#d8141c',x=>{x.moveTo(42,42);x.lineTo(86,86);x.moveTo(86,42);x.lineTo(42,86)}),tf=zei('#12a04a',x=>{x.moveTo(64,32);x.lineTo(64,92);x.moveTo(38,68);x.lineTo(64,94);x.lineTo(90,68)});
+    const sp=(map,o={})=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,...o}));m.layers.set(2);m.visible=false;m.renderOrder=25;scene.add(m);return m};
+    this.fk=Array.from({length:20},()=>sp(Dinge.punkt??=lichtpunkt(),{blending:THREE.AdditiveBlending}));this.zx=Array.from({length:5},()=>sp(tx,{fog:false}));this.zf=Array.from({length:4},()=>sp(tf,{fog:false}));
     this.heli(scene,matP)}
+  // Gesperrte Spuren: Fackelreihe bis 150 m davor, darüber rotes Kreuz; freie Spur mit grünem Pfeil
+  warnung(S,t){let f=0,a=0,b=0;const c=S.cam.position,H=S.hindernis(),R=S.R;if(H){const Z=(m,l)=>{const p=R.pos(H.s,LANES[l],0,o),e=Math.hypot(p.x-c.x,p.z-c.z);m.visible=e>14;const g=Math.max(1.5,e*.030);m.position.set(p.x,p.y+2.5+g*.55,p.z);m.scale.setScalar(g);m.material.opacity=clamp((e-14)/22)*(m===this.zf[b]?1:.86+.14*Math.sin(t*9))};
+      for(const l of H.zu)if(a<5){Z(this.zx[a],l);a++}for(const l of H.frei)if(b<4){Z(this.zf[b],l);b++}
+      const re=Math.max(...H.zu)===3||!H.frei.some(l=>l>Math.max(...H.zu));H.zu.forEach((l,i)=>{const n=H.zu.length>2?3:6;for(let k=0;k<n;k++){if(f>=20)break;const w=k*(H.zu.length>2?28:26)+i*9;const p=R.pos(H.s-w,LANES[l]+(k?0:.0),.16,o);const e=Math.hypot(p.x-c.x,p.z-c.z),m=this.fk[f++];m.visible=H.s-w>S.p.s-6;m.position.set(p.x,p.y,p.z);const fl=.75+.25*Math.sin(t*31+k*4+i*2)+.15*Math.sin(t*53+k);m.scale.setScalar(Math.max(1.5,e*.022)*fl);m.material.color.setRGB(5.5*fl,.55*fl,.18)}})}
+    for(;f<20;f++)this.fk[f].visible=false;for(;a<5;a++)this.zx[a].visible=false;for(;b<4;b++)this.zf[b].visible=false}
   /* Polizeihubschrauber: Rumpf aus Querschnitten entlang der Längsachse, Nase zeigt nach -z */
   heli(scene,matP){const B=[.012,.04,.17],W=[.62,.64,.66],D=[.02,.022,.025],gs=[];
     // z, halbe Breite, Höhe unten, Höhe oben
@@ -44,7 +54,7 @@ export class Dinge{
     // Lichtkegel: nach außen und zum Boden hin weich auslaufend
     const cg=new THREE.CylinderGeometry(.16,1.9,1,40,12,true);cg.translate(0,-.5,0);this.hk=new THREE.Mesh(cg,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{k:{value:0},uNoise:U.uNoise,uTime:U.uTime},vertexShader:'varying float y;varying vec3 n,w,wp;void main(){y=-position.y;vec4 p=modelViewMatrix*vec4(position,1.);wp=(modelMatrix*vec4(position,1.)).xyz;n=normalMatrix*vec3(normal.x,0.,normal.z);w=-p.xyz;gl_Position=projectionMatrix*p;}',fragmentShader:'uniform float k,uTime;uniform sampler2D uNoise;varying float y;varying vec3 n,w,wp;void main(){float f=pow(abs(dot(normalize(n),normalize(w))),2.);float d=.75+.5*texture2D(uNoise,wp.xy*.02+vec2(uTime*.01,wp.z*.013)).g;gl_FragColor=vec4(vec3(.75,.85,1.)*k*f*d*(.35/(.3+y*2.2))*smoothstep(1.,.55,y)*smoothstep(0.,.03,y)*.85,1.);}'}));this.hk.layers.set(2);
     this.hs=new THREE.SpotLight('#dfe9ff',0,140,.075,1,1);scene.add(this.hs,this.hs.target);G.visible=false;scene.add(G);scene.add(this.hk);this.hk.visible=false;this.hp={ds:-160,h:60}}
-  zeichne(S,t){const R=S.R;let n=0;for(const k in this.ex)for(const y of this.ex[k])y.visible=false;
+  zeichne(S,t){const R=S.R;this.warnung(S,t);let n=0;for(const k in this.ex)for(const y of this.ex[k])y.visible=false;
     for(const i of S.it){const p=R.pos(i.s,i.d,i.k==='euro'?.95:1.25,o);if(i.k==='euro'){if(n>=90)continue;e.set(0,-p.h+t*3.2+i.s*.09,0);q.setFromEuler(e);this.coin.setMatrixAt(n++,m4.compose(v.set(p.x,p.y+Math.sin(t*3+i.s*.1)*.06,p.z),q,s.setScalar(1)))}else{const m=this.ex[i.k].find(m=>!m.visible);if(m){m.visible=true;m.position.set(p.x,p.y+Math.sin(t*2.5)*.12,p.z);m.rotation.set(0,-p.h+Math.sin(t*1.7)*.5,0)}}}
     this.coin.count=n;this.coin.visible=n>0;this.coin.instanceMatrix.needsUpdate=true;
     this.nb.forEach((m,i)=>{const b=S.sperren[i];m.visible=!!b;if(b){const p=b.R.pos(b.s,(LANES[b.l0]+LANES[b.l1])/2,0,o);m.position.set(p.x,p.y+.01,p.z);m.rotation.set(Math.atan(p.g),-p.h,0,'YXZ')}});

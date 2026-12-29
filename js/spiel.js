@@ -7,13 +7,14 @@ import {clamp,lerp,smooth,damp,rand,pick,chance,Spring,noise2} from './util.js';
 
 const KMH=3.6,OPP=d=>-17-d;
 const oF={},oP={},oQ={},V3=new THREE.Vector3();
+import {NI,MIN,tippen,Flamme} from './nitro.js';
 export const EXTRAS={nitro:'Lachgas',magnet:'Münzmagnet',schild:'Schutzschild',gasse:'Rettungsgasse',werk:'Pannenhilfe'};
 export class Spiel{
   constructor(c){Object.assign(this,c);this.cam=new THREE.PerspectiveCamera(60,1,.25,6000);this.mir=new THREE.PerspectiveCamera(24,420/126,.5,900);this.aktiv=false;this.cm={x:0,y:0,z:0};this.modus=0;this.nrm=new THREE.Vector3(0,1,0);this.pt=new THREE.Vector3();this.cv=new THREE.Vector3();this.lastCam=new THREE.Vector3();this.shake=0;this.cd=0;this.fov=60;this.zeit=0}
   setup(arc,f,werte,auto){this.welt.reset();this.J=new Reise(arc,f);this.R=this.J.R;this.auto=auto;this.W=werte;const J=this.J,add=J.addLeg.bind(J);J.addLeg=(R,a,s0)=>{const l=add(R,a,s0);this.blitzer(R,l);return l};for(const l of this.R.legs)this.blitzer(this.R,l);
     this.p={s:160,d:LANES[2],lane:2,v:0,vd:0,t:new Spring(LANES[2],6,.86),roll:new Spring(0,11,.42),nick:new Spring(0,9,.45),yaw:0,spin:0,hp:werte.hp,hpMax:werte.hp,nitro:.5,inv:0,platt:0,lenk:0,rauch:0,seitLane:9,drift:0};
     this.vk=[];this.gg=[];this.pol=[];this.it=[];this.sperren=[];this.eff={magnet:0,schild:0,gasse:0};this.heat=1;this.sterne=1;this.fest=0;this.km=0;this.zeit=0;this.euro=0;this.serie=0;this.serieT=0;this.stat={knapp:0,wechsel:0,schrott:0,blitz:0,grenzen:0,vmax:0,bahnen:new Set([arc.e.r])};
-    this.nItem=420;this.nSperre=1500;this.nNagel=900;this.ruhe=0;this.polT=2.5;this.ende=null;this.ts=1;this.hit=0;this.blitz=0;this.gasseT=0;this.hupT=0;this.sperreOffen=null;this.nitroAn=false;this.vorsprung=0;this.kreuzHint=null;this.squeal=0;
+    this.nItem=420;this.nSperre=1500;this.nNagel=900;this.ruhe=0;this.polT=2.5;this.ende=null;this.ts=1;this.hit=0;this.blitz=0;this.gasseT=0;this.hupT=0;this.sperreOffen=null;this.nitroAn=false;this.vorsprung=0;this.welle=1;this.stoss=0;this.kreuzHint=null;this.squeal=0;
     this.fuelle(true);const o=this.R.pos(this.p.s,this.p.d);this.lastCam.set(o.x,o.y,o.z)}
   blitzer(R,l){R.blitz=R.blitz||[];if(chance(.6)){const s=Math.round(lerp(l.s0+1250,l.s1-1250,Math.random()));if(l.s1-l.s0>3000&&s>200&&!R.tun.some(t=>s>t.a-150&&s<t.b+60))R.blitz.push({s})}}
   start(){this.aktiv=true;this.p.v=22;for(let i=0;i<1;i++)this.polizei(-75);this.ui.melde('Polizei! Gib Gas!','Bleib über 110, sonst kriegen sie dich.','rot')}
@@ -41,7 +42,7 @@ export class Spiel{
       let td=o.panne?o.d:LANES[o.lane];if(this.eff.gasse>0&&o.R===R&&!o.panne){const f=o.s-p.s;if(f>-30&&f<360)td=o.lane===0?-5.35:o.lane===1?3.35:7.1}
       const od=o.d;o.d=o.t.step(td,dt);const vd=(o.d-od)/Math.max(dt,1e-3);o.yaw=Math.atan2(vd,Math.max(o.v,6));o.roll=clamp(vd*.012,-.05,.05);o.spin+=o.v*dt}
     // Nähe-Bonus
-    for(const o of L)if(o.R===R&&!o.wreck){const ds=p.s-o.s,was=o.pds??-1;if(was<0&&ds>=0){const g=Math.abs(p.d-o.d)-(o.W+1.85)/2;const eng=o.engT!==undefined&&this.zeit-o.engT<3?o.eng:9;if((g<1.05&&g>-.1||eng<1.15)&&p.v-o.v>5&&!this.ende){const haar=g<.5||eng<.6;this.serie++;this.serieT=3.2;this.stat.knapp++;const b=Math.round((haar?60:30)*Math.min(8,1+(this.serie-1)*.5)/5)*5;this.geld(b);p.nitro=Math.min(1,p.nitro+.045);this.klang.fx('knapp');this.ui.pop((haar?'Haarscharf! +':'Knapp! +')+b+' €'+(this.serie>1?'  ×'+this.serie:''));if(chance(.35))setTimeout(()=>this.klang.fx('hupe',TYPEN[o.typ].lkw?.55:1),120)}}o.pds=ds}
+    for(const o of L)if(o.R===R&&!o.wreck){const ds=p.s-o.s,was=o.pds??-1;if(was<0&&ds>=0){const g=Math.abs(p.d-o.d)-(o.W+1.85)/2;const eng=o.engT!==undefined&&this.zeit-o.engT<3?o.eng:9;if((g<1.05&&g>-.1||eng<1.15)&&p.v-o.v>5&&!this.ende){const haar=g<.5||eng<.6;this.serie++;this.serieT=3.2;this.stat.knapp++;const b=Math.round((haar?60:30)*Math.min(8,1+(this.serie-1)*.5)/5)*5;this.geld(b);p.nitro=Math.min(1,p.nitro+(haar?.13:.08));this.klang.fx('knapp');this.ui.pop((haar?'Haarscharf! +':'Knapp! +')+b+' €'+(this.serie>1?'  ×'+this.serie:''));if(chance(.35))setTimeout(()=>this.klang.fx('hupe',TYPEN[o.typ].lkw?.55:1),120)}}o.pds=ds}
     this.vk=L.filter(o=>{const near=o.R===R;const ds=o.s-p.s;if(near)return ds>-230&&ds<this.q.far+300;const q=o.R.pos(o.s,o.d,0,oQ);return Math.hypot(q.x-this.cm.x,q.z-this.cm.z)<620&&o.s<o.R.len-10});
     for(const o of this.gg){o.s-=o.v*dt;o.spin+=o.v*dt}this.gg=this.gg.filter(o=>o.R===R&&o.s>p.s-200&&o.s>(R.sM||0)+4)}
   wrack(o,dt){const w=o.wreck;w.t+=dt;o.v=Math.max(0,o.v-(8+w.t*2)*dt);o.s+=o.v*dt;o.d+=w.vd*dt;w.vd*=Math.exp(-1.4*dt);o.yaw+=w.yv*dt;w.yv*=Math.exp(-(o.v<3?6:.9)*dt);if(o.v<1)w.yv=0;const lo=-6.6+o.W/2+.6,hi=EDGE_R-.6;if(o.d<lo||o.d>hi){o.d=clamp(o.d,lo,hi);if(Math.abs(w.vd)>1.5)this.funkeAn(o,8);w.vd*=-.35;w.yv*=.6}o.t.x=o.d;o.t.v=0;o.bl=o.br=1;
@@ -84,20 +85,23 @@ export class Spiel{
   spur(d){let b=0;for(let i=1;i<4;i++)if(Math.abs(LANES[i]-d)<Math.abs(LANES[b]-d))b=i;return b}
   schrott(o,t){o.wreck={vd:rand(-3,3),yv:rand(-3.5,3.5),t:0};o.z='jagd';o.st=undefined;this.stat.schrott++;this.geld(250);this.ui.pop(t+'250 €');this.klang.fx('crash',.7);this.funkeAn(o,18)}
   /* Straßensperren und Nagelbänder */
+  // Nächstes Hindernis mit gesperrten und freien Spuren, für Warntafel und Zeichen über der Straße
+  hindernis(){if(!this.aktiv||this.ende)return null;const p=this.p,l=[];for(const n of this.sperren)if(!n.weg&&n.R===this.R&&n.s>p.s)l.push({s:n.s,zu:[n.l0,n.l1],frei:[0,1,2].filter(i=>i!==n.l0&&i!==n.l1),nagel:1});
+    const o=this.sperreOffen;if(o&&o.s>p.s&&(!o.R||o.R===this.R))l.push({s:o.s,zu:[0,1,2,3].filter(i=>!o.frei.includes(i)),frei:o.frei});return l.sort((a,b)=>a.s-b.s)[0]||null}
   hindernisse(dt){const p=this.p,R=this.R,far=640;const ok=s=>!R.ex.some(e=>s>e.s0-160&&s<e.sG+420)&&!(R.sM&&s<R.sFree+150)&&!R.tun.some(t=>s>t.a-60&&s<t.b+60)&&R.kz.every(k=>Math.abs(k.sK-s)>560)&&!R.legs.some(l=>Math.abs(l.s1-s)<500);
     this.nSperre-=p.v*dt;this.nNagel-=p.v*dt;const s=p.s+far;
     if(this.sterne>=3&&this.nSperre<0&&this.ruhe<=0&&!this.sperreOffen&&ok(s)){this.nSperre=rand(2400,3800)-this.sterne*150;const n=this.sterne>=5?1:2,fr=new Set();const g=pick([0,1,2]);fr.add(g);if(n>1)fr.add(g===2?3:g+1);const el=[];for(let l=0;l<4;l++)if(!fr.has(l)){const o={typ:pick(['pol0','pol1']),L:4.4,W:3.2,R,s:s+rand(-1,1),lane:l,d:LANES[l],t:new Spring(LANES[l],3,1),v:0,paint:LACK[0],bl:0,br:0,yaw:1.35*(l%2?1:-1),roll:0,spin:0,art:'sperre',ph:rand(9)};el.push(o);this.vk.push(o)}
       this.vk=this.vk.filter(o=>o.art==='sperre'||o.R!==R||o.s<p.s+230);this.sperreOffen={s,frei:[...fr]};this.it=this.it.filter(i=>i.s<s-60||i.s>s+60);const m=[...fr];for(const l of m.slice(0,1))for(let k=0;k<9;k++)this.it.push({R,s:s-45+k*11,d:LANES[l],k:'euro'});
       this.ui.melde('Straßensperre voraus!','Freie Spur suchen','rot')}
     if(this.sperreOffen){for(const o of this.vk)if(o.R===R&&o.art==='verkehr'&&o.s>p.s+30){const l=this.sperreOffen.frei[0];if(o.lane!==l&&this.sperreOffen.s-o.s<260&&this.sperreOffen.s>o.s){o.lane=l}}if(p.s>this.sperreOffen.s+15||this.sperreOffen.R&&this.sperreOffen.R!==R){this.geld(300);this.ui.pop('Sperre durchbrochen! +300 €');this.sperreOffen=null}}
-    if(this.sterne>=2&&this.nNagel<0&&this.ruhe<=0&&!this.sperreOffen&&ok(s)){this.nNagel=rand(1500,2800);const l=pick([0,1]);this.sperren.push({R,s,l0:l,l1:l+1});const o={typ:'pol1',L:4.8,W:1.9,R,s:s+14,lane:3,d:LANES[3]+.55,t:new Spring(8,3,1),v:0,paint:LACK[0],bl:0,br:0,yaw:0,roll:0,spin:0,art:'sperre',ph:rand(9)};this.vk.push(o);this.ui.melde('Nagelband voraus!','','gelb')}
+    if(this.sterne>=2&&this.nNagel<0&&this.ruhe<=0&&!this.sperreOffen&&ok(s)){this.nNagel=rand(1500,2800);const l=pick([0,1]);this.sperren.push({R,s,l0:l,l1:l+1});const o={typ:'pol1',L:4.8,W:1.9,R,s:s+14,lane:3,d:LANES[3]+.55,t:new Spring(8,3,1),v:0,paint:LACK[0],bl:0,br:0,yaw:0,roll:0,spin:0,art:'sperre',ph:rand(9)};this.vk.push(o);this.ui.melde('Nagelband voraus!',l?'Linke Spur ist frei':'Rechte Spur ist frei','gelb')}
     for(const n of this.sperren)if(!n.weg&&n.R===R&&p.s>n.s){n.weg=1;if(p.d>LANES[n.l0]-1.9&&p.d<LANES[n.l1]+1.9&&this.eff.schild<=0&&!p.frei){p.platt=Math.max(1.5,6-this.W.reifen*1.0);this.klang.fx('platt');this.shake=.7;this.ui.melde('Reifen platt!','','rot')}else{this.geld(80);this.ui.pop('Nagelband umfahren! +80 €')}}
     this.sperren=this.sperren.filter(n=>n.R===R&&n.s>p.s-60);
     for(const b of R.blitz)if(!b.weg&&p.s>=b.s){b.weg=1;if(p.s-b.s<30&&p.v>36){this.blitz=1;this.klang.fx('blitz');this.stat.blitz++;const e=Math.round(p.v*KMH-120)*2;this.geld(e);this.heat+=.12;this.ui.foto&&this.ui.foto(p.v*KMH);this.ui.pop('Geblitzt mit '+Math.round(p.v*KMH)+' km/h! +'+e+' €')}}}
 
   /* ---------- Münzen und Extras ---------- */
   extras(dt){const p=this.p,R=this.R;if(p.s+520>this.nItem){let s=Math.max(this.nItem,p.s+300);this.nItem=s+rand(130,240);if(!(this.sperreOffen&&Math.abs(this.sperreOffen.s-s)<150)&&!(R.sM&&s<R.sM+40)){const x=Math.random();
-        if(x<.22){const w=p.hp<p.hpMax?['nitro','magnet','schild','gasse','werk','werk']:['nitro','nitro','magnet','schild','gasse'];this.it.push({R,s,d:LANES[pick([0,1,2])],k:pick(w)})}
+        if(x<.28){const w=p.hp<p.hpMax?['nitro','nitro','magnet','schild','gasse','werk','werk']:['nitro','nitro','nitro','magnet','schild','gasse'];this.it.push({R,s,d:LANES[pick([0,1,2])],k:pick(w)})}
         else{let l=pick([0,1,2]),l2=chance(.5)?clamp(l+pick([-1,1]),0,2):l;const n=9;for(let k=0;k<n;k++)this.it.push({R,s:s+k*11,d:lerp(LANES[l],LANES[l2],smooth(3,6,k)),k:'euro'})}}
       for(const e of R.ex)if(!e.mz&&e.sG>p.s&&e.sG-p.s<700){e.mz=1;for(let k=0;k<8;k++)this.it.push({R,s:e.sG-90+k*11,d:LANES[3],k:'euro'})}}
     this.it=this.it.filter(i=>{if(i.R!==R)return false;const ds=i.s-p.s;if(ds<-12)return false;const mag=this.eff.magnet>0&&i.k==='euro'&&ds<34&&ds>-6;if(mag){i.d=damp(i.d,p.d,9,dt);i.s-=dt*18}
@@ -107,13 +111,16 @@ export class Spiel{
   geld(n){this.euro+=n}
 
   /* ---------- Eigenes Auto ---------- */
+  // Antippen zündet, nachlegen verstärkt, im roten Feld nachlegen ist perfekt; Bremsen löscht die Flamme
+  nitroTick(I,tot,brk,vm){const p=this.p;let n=Math.max(I.nTap||0,I.nitro&&!this.nHalt?1:0);I.nTap=0;this.nHalt=I.nitro;if(tot||brk){p.ni=null;return}
+    while(n-->0){const l=tippen(p);if(l===0){this.klang.fx('klick');this.ui.leer?.();continue}if(l<0)continue;const N=NI[l];p.v+=Math.min(N.stoss,Math.max(0,vm*N.top-p.v));this.stoss=1;this.shake=Math.max(this.shake,.25+.18*Math.min(l,3));this.klang.fx('nitro',Math.min(l,3));if(l>2)this.welle=0;if(l===4){this.stat.perfekt=(this.stat.perfekt||0)+1;this.geld(100)}if(l>1)this.ui.nitro(N,l===4?'+100 €':'')}}
   spieler(dt,I){const p=this.p,R=this.R,W=this.W;const pl=p.platt>0;p.platt=Math.max(0,p.platt-dt);p.inv=Math.max(0,p.inv-dt);const wet=U.uWet.value;
     const vm=p.vm=W.vmax/KMH*(pl?.62:1);const tot=!!this.ende;
-    const gas=!tot&&(I.gas||I.auto),brk=!tot&&I.brems,nit=!tot&&I.nitro&&p.nitro>.02&&!brk;this.nitroAn=nit;
-    let a;if(tot){a=this.ende.art==='fest'?-14:-9}else if(brk)a=-(11+W.brems*9)*(1-.22*wet);else if(gas||nit){const top=vm*(nit?1.2:1);const q=p.v/top;a=W.acc*(1-Math.pow(q,2.4))*(1.15-.45*q)+(nit?W.nitro:0)*(1-Math.pow(q,6));if(q>1)a=-3}else a=p.v>39?-1.6-p.v*.012:p.v<37?3.2:0;
+    const gas=!tot&&(I.gas||I.auto),brk=!tot&&I.brems;this.nitroTick(I,tot,brk,vm);const N=NI[p.ni?.l||0],nit=!!N;this.nitroAn=nit;
+    let a;if(tot){a=this.ende.art==='fest'?-14:-9}else if(brk)a=-(11+W.brems*9)*(1-.22*wet);else if(gas||nit){const top=vm*(nit?N.top:1);const q=p.v/top;a=W.acc*(1-Math.pow(q,2.4))*(1.15-.45*q)+(nit?W.nitro*N.schub:0)*(1-Math.pow(q,6));if(q>1)a=-3}else a=p.v>39?-1.6-p.v*.012:p.v<37?3.2:0;
     // Nitro schafft Vorsprung (in Metern), den die Verfolger erst nach und nach wieder zufahren
-    this.vorsprung=nit?Math.min(65,this.vorsprung+dt*(11+(W.nitro-8)*.5)):Math.max(0,this.vorsprung-dt*3.5);
-    if(nit){p.nitro=Math.max(0,p.nitro-dt*.24)}else p.nitro=Math.min(1,p.nitro+dt*.018);
+    this.vorsprung=nit?Math.min(85,this.vorsprung+dt*(N.vor+(W.nitro-8)*.5)):Math.max(0,this.vorsprung-dt*3.5);
+    if(nit){p.nitro-=dt*N.weg;if(p.nitro<=0){p.nitro=0;p.ni=null;this.nitroAn=false}}else p.nitro=Math.min(1,p.nitro+dt*.020);
     // Kurventempo
     this.R.at(p.s,oP);const k=oP.k,g=W.grip,vk=Math.sqrt((15+g*15)*(1-.15*wet)/Math.max(Math.abs(k),1e-4)),zu=clamp((p.v-vk)/12);if(zu>0&&!tot)a-=zu*9;
     p.v=Math.max(0,p.v+a*dt);p.a=damp(p.a||0,a,10,dt);
@@ -145,6 +152,8 @@ export class Spiel{
   /* ---------- Zusammenstöße ---------- */
   kollision(){const p=this.p;if(this.ende)return;for(const o of[...this.vk,...this.pol]){if(o.R!==this.R)continue;const c=Math.abs(Math.cos(o.yaw)),sn=Math.abs(Math.sin(o.yaw)),oL=o.art==='sperre'&&o.W>3?3.0:o.L*c+o.W*sn,oW=o.art==='sperre'&&o.W>3?3.5:o.W*c+Math.min(o.L,5)*sn;const ds=o.s-p.s,dd=o.d-p.d,sx=(4.45+oL)/2-.25,sy=(1.86+oW)/2-.20;const ov=Math.abs(ds)<sx&&Math.abs(dd)<sy;const wasS=o.ws??Math.abs(ds)<sx;o.ws=Math.abs(ds)<sx;if(!ov||o.weg>this.zeit)continue;
       o.weg=this.zeit+1.6;const dv=p.v-o.v;const q=this.R.pos(p.s+clamp(ds,-2,2),(p.d+o.d)/2,.6,oQ);
+      if(o.art==='polizei'&&p.ni?.l>1){ // Mit starkem Nitro wird die Streife weggerammt
+        const s=Math.sign(dd||rand(-1,1));o.wreck={vd:s*rand(4,7),yv:s*rand(2,5),t:0};o.v=p.v*.8;o.d+=s*.3;p.v*=.97;p.nitro=Math.min(1,p.nitro+.25);this.stat.gerammt=(this.stat.gerammt||0)+1;this.geld(200);this.ui.pop('Streife weggerammt! +200 €');this.part.funken(q.x,q.y,q.z,Math.sin(q.h)*p.v*.8,3,-Math.cos(q.h)*p.v*.8,40);this.shake=.8;this.klang.fx('crash',.9);continue}
       if(wasS&&o.art!=='sperre'&&!(Math.abs(dv)>30&&ds>1.8)){ // seitlich
         const s=dd>0?1:-1;const pol=o.art==='polizei';if(pol&&o.d2){o.traf=true}this.part.funken(q.x,q.y,q.z,Math.sin(q.h)*p.v*.85,1,-Math.cos(q.h)*p.v*.85,22);this.shake=.55;this.klang.fx('crash',.45);p.t.v=-s*7;const[lo,hi]=this.R.lanes(p.s);const sl=this.spur(p.d);p.lane=clamp(Math.abs(LANES[sl]-o.d)<2.2?sl-s:sl,lo,hi);p.v*=pol?.90:.93;o.d+=s*.35;o.t.x=o.d;o.t.v=s*4;
         if(pol){if(this.sterne>=3)this.schaden(1);else this.serie=0}else{this.schaden(1);if(chance(.4))o.wreck={vd:s*3,yv:s*rand(1,2.4),t:0}}}
@@ -174,10 +183,11 @@ export class Spiel{
     // Fremdfahrzeuge
     F.begin();F.cam.copy(this.cam.position);F.schatten(q.x,q.y,q.z,q.h+p.yaw,Math.atan(q.g),1.9,4.6);if(A.g.visible)F.eigen(A.g,A.L,1.82,[licht,p.a<-3?1.6:.12+.45*licht]);const bk=t%.8<.42?1:0;const L=(o,h2)=>{const e=o.R.pos(o.s,o.d,0,oF);const w=o.wreck;F.draw(o.typ,e.x,e.y+(w&&w.t<.5?Math.sin(w.t*6.28)*.25:0),e.z,e.h+o.yaw+h2,Math.atan(e.g)*(h2?-1:1),o.roll||0,o.paint,[.15+.85*licht,(o.brk||o.wreck?1.4:.06+.34*licht),o.bl*bk,o.br*bk],o.spin,TYPEN[o.typ].pol?this.blau(o,t):null);return e};
     let k=0;this.bl[0].intensity=this.bl[1].intensity=0;for(const o of this.vk){const e=L(o,0);if(TYPEN[o.typ].pol)this.blauLicht(k++,o,e,t);else this.gischt(o,e,dt)}for(const o of this.gg)L(o,Math.PI);for(const o of this.pol){const e=L(o,0);if(!o.wreck)this.blauLicht(k++,o,e,t);this.gischt(o,e,dt)}F.end();
-    if(this.aktiv){this.gischt({R,s:p.s,d:p.d,v:p.v,L:4.5,W:1.85,typ:'ich'},q,dt);if(this.nitroAn)for(const s of[-.55,.55]){const e=R.pos(p.s-2.35,p.d+s,.32,oQ);this.part.add(e.x,e.y,e.z,Math.sin(e.h)*(p.v-9),0,-Math.cos(e.h)*(p.v-9),.30,.10,[1.2,2.8,9],1,{sp:1})}
+    if(this.aktiv){this.gischt({R,s:p.s,d:p.d,v:p.v,L:4.5,W:1.85,typ:'ich'},q,dt);if(this.nitroAn&&p.ni?.l>2&&p.v>10)for(const s of[-.74,.74])for(let k=0;k<2;k++){const e=R.pos(p.s-1.35-k*p.v*dt*.5,p.d+s,.10,oQ);this.part.add(e.x,e.y,e.z,Math.sin(e.h)*p.v*.12,rand(.3,1.4),-Math.cos(e.h)*p.v*.12,rand(.10,.2),rand(.2,.5),[7,2.2,.35],1,{sp:1})}
       if(p.hp<=1||this.ende?.art==='schrott')if(chance(dt*26)){const e=R.pos(p.s+1.5,p.d,.9,oQ);this.part.add(e.x,e.y,e.z,Math.sin(e.h)*p.v*.6,1.5,-Math.cos(e.h)*p.v*.6,.6,1.1,[.10,.10,.11],.5,{grow:3,drag:.8,sp:.3})}
       if(this.squeal>.35&&U.uWet.value<.6&&chance(dt*40)){const e=R.pos(p.s-1.4,p.d+rand(-.8,.8),.2,oQ);this.part.add(e.x,e.y,e.z,Math.sin(e.h)*p.v*.3,.6,-Math.cos(e.h)*p.v*.3,.7,.9,[.6,.6,.62],.26,{grow:3.4,drag:1,sp:.3})}
       if(p.platt>0&&chance(dt*50)){const e=R.pos(p.s-1.4,p.d+rand(-.9,.9),.08,oQ);this.part.funken(e.x,e.y,e.z,Math.sin(e.h)*p.v*.6,1,-Math.cos(e.h)*p.v*.6,2)}}
+    (this.flamme??=new Flamme(this.scene)).zeig(A,this.aktiv&&this.modus!==2?p.ni?.l||0:0,dt);if(this.welle<1)this.welle+=dt*1.7;this.stoss=Math.max(0,(this.stoss||0)-dt*2.6);
     this.dinge.zeichne(this,t);this.part.step(dt);this.kamera(dt);
     // Tunnelbelichtung
     let tu=0;for(const T of R.tun)tu=Math.max(tu,smooth(T.a-6,T.a+26,p.s)*smooth(T.b+10,T.b-22,p.s));this.tunnel=damp(this.tunnel||0,tu,5,dt)}
@@ -187,11 +197,11 @@ export class Spiel{
   kamera(dt){const p=this.p,R=this.R,c=this.cam,asp=c.aspect,m=this.modus;const hoch=asp<1;
     if(!this.aktiv||this.orbit){const o=this.orbit||{a:.7,r:6.4,h:1.35,x:0};this.oa=(this.oa??o.a);const q=R.pos(p.s,p.d,0,oQ),a=q.h+o.a;c.position.set(q.x+Math.sin(a)*o.r,q.y+o.h,q.z-Math.cos(a)*o.r);const rx=Math.cos(a),rz=Math.sin(a);c.up.set(0,1,0);c.lookAt(q.x+rx*o.x,q.y+(o.y??.62),q.z+rz*o.x);c.fov=o.fov||38;c.updateProjectionMatrix();this.cm.x=c.position.x;this.cm.z=c.position.z;this.lastCam.copy(c.position);this.cv.set(0,0,0);this.cd=p.d;return}
     const en=this.ende?smooth(0,2.5,this.ende.t):0;const f=clamp(p.v/90);const B=[[6.0,1.95,.98],[8.6,3.0,.9],[-.15,1.18,1]][m];
-    this.cd=m===2?p.d:damp(this.cd,p.d*B[2],7.5,dt);this.zug=damp(this.zug||0,clamp(p.a*.045,-.55,.75)+(this.nitroAn?.7:0),4,dt);
+    this.cd=m===2?p.d:damp(this.cd,p.d*B[2],7.5,dt);this.zug=damp(this.zug||0,clamp(p.a*.045,-.55,.75)+(this.nitroAn?.55+.35*NI[p.ni.l].bild:0),4,dt);
     const back=B[0]+(m===2?0:f*.9+this.zug+en*3),q=R.pos(p.s-back,this.cd,0,oQ);const sh=this.shake*this.shake*.22+f*f*.010,T=this.zeit*31;const nx=(noise2(T,3)-.5)*sh*2,ny=(noise2(T,9)-.5)*sh*2;
     c.position.set(q.x+Math.cos(q.h)*nx,q.y+B[1]-f*.18*(m!==2)+ny+en*1.2,q.z+Math.sin(q.h)*nx);const l=R.pos(p.s+(m===2?30:17+f*12),this.cd*.80+p.d*.12,(m===2?1.0:1.02)+ny*.5,oQ);
     c.up.set(-Math.cos(l.h)*0+Math.cos(q.h)*(p.vd*.0026),1,Math.sin(q.h)*(p.vd*.0026)).normalize();c.lookAt(l.x,l.y,l.z);
-    const base=hoch?78:58;this.fov=damp(this.fov,base+f*(hoch?12:21)+(this.nitroAn?9:0)+(m===2?6:0),3.5,dt);c.fov=this.fov;c.updateProjectionMatrix();
+    const base=hoch?78:58;this.fov=damp(this.fov+(this.stoss||0)*(this.stoss>.95?2.2:0),base+f*(hoch?12:21)+(this.nitroAn?5+8*NI[p.ni.l].bild:0)+(m===2?6:0),3.5,dt);c.fov=this.fov;c.updateProjectionMatrix();
     V3.copy(c.position).sub(this.lastCam);if(dt>0&&V3.length()<20)this.cv.copy(V3).divideScalar(Math.max(dt,1e-3));this.lastCam.copy(c.position);this.cm.x=c.position.x;this.cm.z=c.position.z;
     // Rückspiegel schaut nach hinten
     const a=R.pos(p.s-1.2,p.d,1.35,oQ);this.mir.position.set(a.x,a.y,a.z);const b=R.pos(p.s-40,p.d*.9,1.5,oQ);this.mir.up.set(0,1,0);this.mir.lookAt(b.x,b.y,b.z);this.mir.updateMatrixWorld()}

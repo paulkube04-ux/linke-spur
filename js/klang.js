@@ -21,7 +21,7 @@ export class Klang{
     this.shift=Math.max(0,(this.shift||0)-o.dt);const rpm=lerp(.30,1,clamp((f-G[this.gear-1]*.72)/(G[this.gear]-G[this.gear-1]*.72)));this.rpm=rpm;
     const cut=this.shift>0?.35:1,ld=o.gas?1:.45;this.set(this.eS.playbackRate,(.8+rpm*(this.zyl>=8?6.0:7.2)),.035);this.set(this.eF.frequency,300+rpm*ld*4200+(o.tun?900:0),.05);this.set(this.eG.gain,o.dead?0:(.10+.13*rpm*ld)*cut*(o.tun?1.35:1),.04);
     this.set(this.wind.g.gain,Math.pow(clamp(o.v/95),1.8)*.42);this.set(this.wind.F.frequency,320+o.v*9);this.set(this.roll.g.gain,clamp(o.v/60)*.30);this.set(this.nass.g.gain,o.wet*clamp(o.v/60)*.10);
-    this.set(this.reif.g.gain,clamp(o.squeal)*.34*(1-o.wet*.5),.03);this.set(this.turbo.g.gain,o.gas&&!o.dead?rpm*.018:0,.09);this.set(this.turbo.F.frequency,2200+rpm*2600);this.set(this.nit.g.gain,o.nitro?.38:0,.05);
+    this.set(this.reif.g.gain,clamp(o.squeal)*.34*(1-o.wet*.5),.03);this.set(this.turbo.g.gain,o.gas&&!o.dead?rpm*.018:0,.09);this.set(this.turbo.F.frequency,2200+rpm*2600);this.set(this.nit.g.gain,o.nitro?.22+.16*o.nitro:0,.05);
     const t=this.x.currentTime,hi=(t%1.5)<.75;this.sir.frequency.setTargetAtTime((hi?450:600)*(o.dop||1),t,.008);this.set(this.sG.gain,o.siren*.17,.1);if(this.sP.pan)this.set(this.sP.pan,clamp(o.pan||0,-1,1));
     this.set(this.mg.gain,this.mus&&!o.dead?.20:0,.4);this.musik(o)}
   musik(o){const x=this.x,sp=60/132/4;while(this.nextT<x.currentTime+.15){const i=this.beat++,t=Math.max(this.nextT,x.currentTime);this.nextT+=sp;if(this.nextT<x.currentTime)this.nextT=x.currentTime;if(!this.mus)continue;const bar=Math.floor(i/16),q=i%16,lv=o.heat||1;const root=[45,45,41,43][Math.floor(bar/2)%4];
@@ -35,6 +35,7 @@ export class Klang{
     if(k==='euro'){b(1320,1320,.07,.10);b(1980+p*60,1980+p*60,.16,.10,'sine',.05)}
     if(k==='item'){[523,659,784,1047].forEach((f,i)=>b(f,f,.14,.12,'triangle',i*.055))}
     if(k==='knapp'){this.ns(t,.28,.5,'bandpass',900,M,1.2);b(880,1320,.12,.06)}
+    if(k==='nitro'){this.ns(t,.35+.2*p,.35+.2*p,'bandpass',500+p*250,M,.8);b(130+p*20,38,.35+.15*p,.45+.15*p);if(p>2){this.ns(t,.8,.5,'lowpass',900,M);b(700,1900,.4,.05,'sawtooth')}}
     if(k==='crash'){this.ns(t,.7*p,.95,'lowpass',1800,M);this.ns(t+.03,.5,.6,'highpass',3000,M);b(120,34,.4,.8);[2300,3100,4100].forEach((f,i)=>b(f,f*.8,.25,.05,'square',.02*i))}
     if(k==='kratz'){this.ns(t,.22,.5,'bandpass',2600,M,2);b(170,60,.12,.35)}
     if(k==='blitz'){this.ns(t,.09,.5,'highpass',5000,M);b(3000,5500,.35,.03)}
