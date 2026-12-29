@@ -13,6 +13,8 @@ Browserspiel: Flucht vor der Polizei auf dem deutschen Autobahnnetz. Es läuft o
 | N | Tag / Nacht |
 | P | Pause |
 
+Der Knopf „Geisterfahrer“ auf dem Startbild startet eine Flucht auf der Gegenfahrbahn: Der Verkehr kommt dir entgegen, dafür gibt es mehr Geld. Dieser Modus hat einen eigenen Rekord.
+
 Am Handy wischst du nach links oder rechts, Gas kommt von allein.
 
 ## Spielstand
