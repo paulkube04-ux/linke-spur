@@ -6,9 +6,9 @@ import {clamp} from './util.js';
 const HF=THREE.HalfFloatType,VS='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const fsq=(fs,u)=>new THREE.ShaderMaterial({uniforms:u,vertexShader:VS,fragmentShader:fs,depthTest:false,depthWrite:false});
 export const STUFEN={ // Grafikstufen
- niedrig:{dpr:1,msaa:0,refl:.35,reflEvery:2,cube:0,mirror:0,shadow:1024,far:750,trees:.55,bloom:4,verkehr:22},
- mittel:{dpr:1.25,msaa:2,refl:.5,reflEvery:1,cube:96,mirror:1,shadow:1536,far:950,trees:.85,bloom:5,verkehr:28},
- hoch:{dpr:1.6,msaa:4,refl:.6,reflEvery:1,cube:160,mirror:1,shadow:2048,far:1150,trees:1.15,bloom:6,verkehr:32},
+ niedrig:{dpr:1,msaa:0,refl:.35,reflEvery:2,cube:0,mirror:.65,mirEvery:3,shadow:1024,far:750,trees:.55,bloom:4,verkehr:22},
+ mittel:{dpr:1.25,msaa:2,refl:.5,reflEvery:1,cube:96,mirror:1,mirEvery:2,shadow:1536,far:950,trees:.85,bloom:5,verkehr:28},
+ hoch:{dpr:1.6,msaa:4,refl:.6,reflEvery:1,cube:160,mirror:1,mirEvery:2,shadow:2048,far:1150,trees:1.15,bloom:6,verkehr:32},
 };
 export class Bild{
   constructor(R,scene,q){this.R=R;this.scene=scene;this.q=q;this.cam2=new THREE.OrthographicCamera(-1,1,1,-1,0,1);this.quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2));this.quad.frustumCulled=false;
@@ -18,8 +18,8 @@ export class Bild{
     this.pm=new THREE.PMREMGenerator(R);
     this.vc=new THREE.PerspectiveCamera();this.vc.layers.set(0);
     if(q.cube){this.cube=new THREE.WebGLCubeRenderTarget(q.cube,{type:HF,generateMipmaps:false});this.cc=new THREE.CubeCamera(.3,700,this.cube);this.cc.coordinateSystem=R.coordinateSystem;this.cc.updateCoordinateSystem();this.cc.children.forEach(c=>c.layers.enable(1));this.face=0}
-    if(q.mirror)this.rm=new THREE.WebGLRenderTarget(420,126,{type:HF,samples:q.msaa?2:0});
-    this.mTex={value:this.rm?this.rm.texture:null};this.frame=0;
+    this.rm=new THREE.WebGLRenderTarget(420*q.mirror|0,126*q.mirror|0,{type:HF,samples:q.msaa?2:0});
+    this.mTex={value:this.rm.texture};this.frame=0;
     this.pre=fsq(`varying vec2 v;uniform sampler2D t;uniform vec2 px;void main(){vec3 s=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*px;vec3 c=min(texture2D(t,v+o).rgb,vec3(30.));float b=max(c.r,max(c.g,c.b));c*=smoothstep(.75,2.6,b);float k=1./(1.+b*.25);s+=c*k;w+=k;}gl_FragColor=vec4(s/w,1.);}`,{t:{value:null},px:{value:new THREE.Vector2()}});
     this.dn=fsq(`varying vec2 v;uniform sampler2D t;uniform vec2 px;void main(){vec3 s=texture2D(t,v).rgb*4.;s+=texture2D(t,v+px).rgb+texture2D(t,v-px).rgb+texture2D(t,v+vec2(px.x,-px.y)).rgb+texture2D(t,v+vec2(-px.x,px.y)).rgb;gl_FragColor=vec4(s/8.,1.);}`,{t:{value:null},px:{value:new THREE.Vector2()}});
     this.up=fsq(`varying vec2 v;uniform sampler2D t,b;uniform vec2 px;uniform float k;void main(){vec3 s=(texture2D(t,v+px).rgb+texture2D(t,v-px).rgb+texture2D(t,v+vec2(px.x,-px.y)).rgb+texture2D(t,v+vec2(-px.x,px.y)).rgb)*2.;s+=texture2D(t,v+vec2(px.x*2.,0.)).rgb+texture2D(t,v-vec2(px.x*2.,0.)).rgb+texture2D(t,v+vec2(0.,px.y*2.)).rgb+texture2D(t,v-vec2(0.,px.y*2.)).rgb;gl_FragColor=vec4(texture2D(b,v).rgb+s/12.*k,1.);}`,{t:{value:null},b:{value:null},px:{value:new THREE.Vector2()},k:{value:.9}});
@@ -51,7 +51,8 @@ export class Bild{
   render(o){const R=this.R,cam=o.cam;this.frame++;cam.updateMatrixWorld();R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;
     U.uReflOn.value=0;
     if(this.cube&&o.car&&U.uReflOn){const c=this.cc;c.position.copy(o.car.position);c.position.y+=.9;c.updateMatrixWorld();const vis=o.car.visible;o.car.visible=false;this.wuerfelAn?.(false);const k=o.allFaces?6:1;for(let i=0;i<k;i++){R.setRenderTarget(this.cube,this.face);R.render(this.scene,c.children[this.face]);this.face=(this.face+1)%6}o.car.visible=vis;this.wuerfelAn?.(true)}
-    if(this.rm&&o.mirror&&this.frame%2){R.setRenderTarget(this.rm);const v=o.car.visible;o.car.visible=false;o.mirror.layers.enable(1);R.render(this.scene,o.mirror);o.car.visible=v}
+    if(!o.mirror)this.mDa=false;
+    if(o.mirror&&(!this.mDa||this.frame%this.q.mirEvery===1)){this.mDa=true;R.setRenderTarget(this.rm);const v=o.car.visible;o.car.visible=false;o.mirror.layers.enable(1);R.render(this.scene,o.mirror);o.car.visible=v}
     if((this.frame%this.q.reflEvery===0||!this.did)&&o.n){this.did=true; // gespiegelte Kamera unter der Fahrbahn
       const v=this.vc,p=cam.position,d=o.n.dot(t1.copy(p).sub(o.pt));v.position.copy(p).addScaledVector(o.n,-2*d);
       const f=cam.getWorldDirection(t2),u=t3.setFromMatrixColumn(cam.matrixWorld,1);f.addScaledVector(o.n,-2*f.dot(o.n));u.addScaledVector(o.n,-2*u.dot(o.n));v.up.copy(u);v.lookAt(t1.copy(v.position).add(f));v.projectionMatrix.copy(cam.projectionMatrix);v.projectionMatrixInverse.copy(cam.projectionMatrixInverse);v.updateMatrixWorld();
@@ -61,6 +62,6 @@ export class Bild{
     // Leuchten
     let s=this.rt;this.bl.forEach((t,i)=>{const m=i?this.dn:this.pre;m.uniforms.t.value=s.texture;m.uniforms.px.value.set(1/s.width,1/s.height);this.pass(m,t);s=t});
     for(let i=this.bl.length-2;i>=0;i--){const m=this.up;m.uniforms.t.value=s.texture;m.uniforms.b.value=this.bl[i].texture;m.uniforms.px.value.set(.5/s.width,.5/s.height).multiplyScalar(1.4);this.pass(m,this.bu[i]);s=this.bu[i]}
-    const f=this.fin.uniforms;f.t.value=this.rt.texture;f.b.value=s.texture;f.mirOn.value=this.rm&&o.mirror?1:0;this.pass(this.fin,null)}
+    const f=this.fin.uniforms;f.t.value=this.rt.texture;f.b.value=s.texture;f.mirOn.value=o.mirror?1:0;this.pass(this.fin,null)}
 }
 const t1=new THREE.Vector3(),t2=new THREE.Vector3(),t3=new THREE.Vector3();
