@@ -17,9 +17,9 @@ export function pruefe(s){
   let auto=s.auto;if(!kennt(auto)||!Object.hasOwn(besitz,auto))auto=AUTOS.filter(a=>besitz[a.k]).pop().k;
   const bahnen=new Set(EDGES.map(e=>e.r)),liste=(l,ok)=>[...new Set(Array.isArray(l)?l:[])].filter(ok);
   const i=EDGES[s.start?.i]?s.start.i:-1;
-  return{geld:Math.round(zahl(s.geld)),auto,besitz,best:{euro:Math.round(zahl(s.best?.euro)),km:zahl(s.best?.km,1e6)},bahnen:liste(s.bahnen,r=>bahnen.has(r)),fertig:liste(s.fertig,id=>AUFTRAEGE.some(a=>a.id===id)),gefahren:s.gefahren?1:0,...(i<0?{}:{start:{i,dir:s.start.dir<0?-1:1}})}}
+  return{geld:Math.round(zahl(s.geld)),auto,besitz,best:{euro:Math.round(zahl(s.best?.euro)),km:zahl(s.best?.km,1e6)},...(s.bestG?{bestG:{euro:Math.round(zahl(s.bestG.euro)),km:zahl(s.bestG.km,1e6)}}:{}),bahnen:liste(s.bahnen,r=>bahnen.has(r)),fertig:liste(s.fertig,id=>AUFTRAEGE.some(a=>a.id===id)),gefahren:s.gefahren?1:0,...(i<0?{}:{start:{i,dir:s.start.dir<0?-1:1}})}}
 
-export function alsCode(sp){const{geld,auto,besitz,best,bahnen,fertig,gefahren,start}=sp;const b=b64(JSON.stringify({v:1,geld,auto,besitz,best,bahnen,fertig,gefahren,start}));return KOPF+'.'+b+'.'+summe(b)}
+export function alsCode(sp){const{geld,auto,besitz,best,bestG,bahnen,fertig,gefahren,start}=sp;const b=b64(JSON.stringify({v:1,geld,auto,besitz,best,bestG,bahnen,fertig,gefahren,start}));return KOPF+'.'+b+'.'+summe(b)}
 
 export function ausCode(text){
   const t=String(text).replace(/\s+/g,'');if(!t)return{fehler:'Füge zuerst deinen Code in das Feld ein.'};
