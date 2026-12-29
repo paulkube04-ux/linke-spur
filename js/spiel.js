@@ -1,6 +1,6 @@
 // Spiellogik: Fahrphysik, Verkehr, Polizei, Extras, Kamera
 import * as THREE from 'three';
-import {Reise,LANES,LANE,SHIFT,MED,EDGE_R,EDGE_L,geo,node} from './strecke.js';
+import {Reise,LANES,LANE,SHIFT,MED,EDGE_R,EDGE_L,geo,node,VORAUS} from './strecke.js';
 import {TYPEN,LACK} from './fuhrpark.js';
 import {U} from './stoffe.js';
 import {clamp,lerp,smooth,damp,rand,pick,chance,Spring,noise2} from './util.js';
@@ -45,7 +45,7 @@ export class Spiel{
     this.vk=L.filter(o=>{const near=o.R===R;const ds=o.s-p.s;if(near)return ds>-230&&ds<this.q.far+300;const q=o.R.pos(o.s,o.d,0,oQ);return Math.hypot(q.x-this.cm.x,q.z-this.cm.z)<620&&o.s<o.R.len-10});
     for(const o of this.gg){o.s-=o.v*dt;o.spin+=o.v*dt}this.gg=this.gg.filter(o=>o.R===R&&o.s>p.s-200&&o.s>(R.sM||0)+4)}
   wrack(o,dt){const w=o.wreck;w.t+=dt;o.v=Math.max(0,o.v-(8+w.t*2)*dt);o.s+=o.v*dt;o.d+=w.vd*dt;w.vd*=Math.exp(-1.4*dt);o.yaw+=w.yv*dt;w.yv*=Math.exp(-(o.v<3?6:.9)*dt);if(o.v<1)w.yv=0;const lo=-6.6+o.W/2+.6,hi=EDGE_R-.6;if(o.d<lo||o.d>hi){o.d=clamp(o.d,lo,hi);if(Math.abs(w.vd)>1.5)this.funkeAn(o,8);w.vd*=-.35;w.yv*=.6}o.t.x=o.d;o.t.v=0;o.bl=o.br=1;
-    if(o.v>4&&chance(dt*22)){const q=o.R.pos(o.s,o.d,.4,oQ);this.part.add(q.x,q.y,q.z,0,1,0,1.2,1.1,[.35,.35,.36],.45,{grow:4,drag:1})}}
+    if(o.v>4&&chance(dt*22)){const q=o.R.pos(o.s,o.d,.4,oQ);this.part.add(q.x,q.y,q.z,0,1,0,1.2,1.1,[.35,.35,.36],.45,{grow:4,drag:1,sp:.3})}}
   funkeAn(o,n){const q=o.R.pos(o.s,o.d,.5,oQ);this.part.funken(q.x,q.y,q.z,Math.sin(q.h)*o.v*.8,1,-Math.cos(q.h)*o.v*.8,n)}
 
   /* ---------- Polizei ---------- */
@@ -138,7 +138,7 @@ export class Spiel{
   wechsel(r,lo,hi){const p=this.p,n=clamp(p.lane+r,lo,hi);if(n===p.lane){if(Math.abs(p.d-LANES[p.lane])<.4){p.t.v+=r*2.2}return}for(const o of this.vk)if(o.R===this.R&&!o.wreck&&Math.abs(o.d-p.d)<2.4){const g=o.s-p.s-(o.L+4.5)/2,dv=p.v-o.v;if(g>-1&&dv>5&&g/dv<1.15){o.eng=g/dv;o.engT=this.zeit}}p.lane=n;p.t0=this.zeit;p.t.v+=r*(1.6+this.W.grip*2.2);if(n===3)p.zu3=this.zeit;this.klang.fx('wusch',clamp(p.v/70)*.5)}
   schleif(d,dt){if(chance(dt*60)){const q=this.R.pos(this.p.s-rand(2),d,.6,oQ);this.part.funken(q.x,q.y,q.z,Math.sin(q.h)*this.p.v*.8,1,-Math.cos(q.h)*this.p.v*.8,3)}this.shake=Math.max(this.shake,.18);if(!this.krT||this.zeit-this.krT>.2){this.krT=this.zeit;this.klang.fx('kratz')}}
   abbiegen(e){const p=this.p,last=this.zeit-(p.zu3??-9)<1.15;let f=0;for(const o of this.pol)if(o.R===this.R&&!o.wreck){o.folgt=!last&&o.s-p.s>-70&&o.s-p.s<2&&chance(.62);if(o.folgt)f++}
-    const n=this.pol.filter(o=>o.R===this.R&&!o.wreck).length;p.s-=e.sG;p.d-=SHIFT;p.t.x-=SHIFT;p.lane=2;this.R=e.road;this.J.ensure(this.R,1700);this.it=[];this.sperren=[];this.sperreOffen=null;this.nItem=this.R.sM+60;this.nSperre=Math.max(this.nSperre,1400);this.nNagel=Math.max(this.nNagel,900);this.gg=[];
+    const n=this.pol.filter(o=>o.R===this.R&&!o.wreck).length;p.s-=e.sG;p.d-=SHIFT;p.t.x-=SHIFT;p.lane=2;this.R=e.road;this.J.ensure(this.R,VORAUS);this.it=[];this.sperren=[];this.sperreOffen=null;this.nItem=this.R.sM+60;this.nSperre=Math.max(this.nSperre,1400);this.nNagel=Math.max(this.nNagel,900);this.gg=[];
     this.stat.wechsel++;this.stat.bahnen.add(e.o.e.r);this.heat=Math.max(1,this.heat-(last?1.3:.7));this.sterne=clamp(Math.floor(this.heat),1,5);this.ui.bahn(e.o.e.r);const b=last?600:250;this.geld(b);
     if(f===0){this.ruhe=last?14:9;this.ui.melde(last?'Last-Second-Ausfahrt! +600 €':'Abgehängt! +250 €',n?'Die Polizei ist vorbeigefahren.':'Freie Fahrt auf der '+e.o.e.r,'gruen')}else this.ui.melde('Autobahn gewechselt! +250 €',f===1?'Eine Streife hängt noch dran.':f+' Streifen hängen noch dran.','blau')}
 
@@ -149,7 +149,7 @@ export class Spiel{
         const s=dd>0?1:-1;const pol=o.art==='polizei';if(pol&&o.d2){o.traf=true}this.part.funken(q.x,q.y,q.z,Math.sin(q.h)*p.v*.85,1,-Math.cos(q.h)*p.v*.85,22);this.shake=.55;this.klang.fx('crash',.45);p.t.v=-s*7;const[lo,hi]=this.R.lanes(p.s);const sl=this.spur(p.d);p.lane=clamp(Math.abs(LANES[sl]-o.d)<2.2?sl-s:sl,lo,hi);p.v*=pol?.90:.93;o.d+=s*.35;o.t.x=o.d;o.t.v=s*4;
         if(pol){if(this.sterne>=3)this.schaden(1);else this.serie=0}else{this.schaden(1);if(chance(.4))o.wreck={vd:s*3,yv:s*rand(1,2.4),t:0}}}
       else if(dv>0&&ds>0){ // aufgefahren
-        this.part.funken(q.x,q.y,q.z,Math.sin(q.h)*p.v*.7,2,-Math.cos(q.h)*p.v*.7,clamp(dv,6,45)|0);for(let i=0;i<6;i++)this.part.add(q.x,q.y,q.z,rand(-3,3)+Math.sin(q.h)*o.v,rand(1,3),rand(-3,3)-Math.cos(q.h)*o.v,1,1.2,[.3,.3,.31],.5,{grow:4,drag:1.5});
+        this.part.funken(q.x,q.y,q.z,Math.sin(q.h)*p.v*.7,2,-Math.cos(q.h)*p.v*.7,clamp(dv,6,45)|0);for(let i=0;i<6;i++)this.part.add(q.x,q.y,q.z,rand(-3,3)+Math.sin(q.h)*o.v,rand(1,3),rand(-3,3)-Math.cos(q.h)*o.v,1,1.2,[.3,.3,.31],.5,{grow:4,drag:1.5,sp:.3});
         if(dv<5){p.v=o.v-1;this.shake=.3;this.klang.fx('kratz');o.weg=this.zeit+.5;continue}this.shake=clamp(dv/22,.5,1.6);this.klang.fx('crash',clamp(dv/25,.6,1.3));const lkw=TYPEN[o.typ].lkw;const vp=p.v;
         if(o.art==='sperre'){p.v*=.45;o.art='verkehr';o.v=vp*.35;o.wreck={vd:Math.sign(dd||1)*5,yv:rand(-4,4),t:0}}else{p.v=lkw?Math.max(4,o.v-5):lerp(p.v,o.v,.72);o.v+=dv*(lkw?.05:.45);if(!lkw)o.wreck={vd:Math.sign(dd||rand(-1,1))*rand(2,5),yv:Math.sign(dd||1)*rand(1.5,4.5),t:0}}
         this.schaden(dv>30||lkw&&dv>20?2:1,o)}
@@ -159,7 +159,7 @@ export class Spiel{
 
   /* ---------- Ein Bild weiter ---------- */
   update(dt0,I){this.ts=damp(this.ts,1,this.ende?.55:3,dt0);const dt=dt0*this.ts;this.zeit+=dt;const p=this.p;
-    if(this.aktiv){this.spieler(dt,I);this.J.ensure(this.R,p.s+this.q.far+650);this.fuelle(false);this.verkehr(dt);this.polizeiTick(dt);if(!this.ende){this.hindernisse(dt);this.extras(dt)}this.kollision();
+    if(this.aktiv){this.spieler(dt,I);this.J.ensure(this.R,p.s+VORAUS);this.fuelle(false);this.verkehr(dt);this.polizeiTick(dt);if(!this.ende){this.hindernisse(dt);this.extras(dt)}this.kollision();
       this.serieT-=dt;if(this.serieT<0)this.serie=0;if(this.ende){this.ende.t+=dt0;if(this.ende.t>3.4&&!this.ende.da){this.ende.da=1;this.ui.schluss(this)}}}
     else{p.a=0;p.vm=this.W.vmax/KMH;if(this.gg)this.verkehr(dt),this.fuelle(false)}
     this.hit=Math.max(0,this.hit-dt0*1.6);this.blitz=Math.max(0,this.blitz-dt0*3.2);this.shake=Math.max(0,this.shake-dt0*1.9);
@@ -175,8 +175,8 @@ export class Spiel{
     F.begin();F.cam.copy(this.cam.position);F.schatten(q.x,q.y,q.z,q.h+p.yaw,Math.atan(q.g),1.9,4.6);if(A.g.visible)F.eigen(A.g,A.L,1.82,[licht,p.a<-3?1.6:.12+.45*licht]);const bk=t%.8<.42?1:0;const L=(o,h2)=>{const e=o.R.pos(o.s,o.d,0,oF);const w=o.wreck;F.draw(o.typ,e.x,e.y+(w&&w.t<.5?Math.sin(w.t*6.28)*.25:0),e.z,e.h+o.yaw+h2,Math.atan(e.g)*(h2?-1:1),o.roll||0,o.paint,[.15+.85*licht,(o.brk||o.wreck?1.4:.06+.34*licht),o.bl*bk,o.br*bk],o.spin,TYPEN[o.typ].pol?this.blau(o,t):null);return e};
     let k=0;this.bl[0].intensity=this.bl[1].intensity=0;for(const o of this.vk){const e=L(o,0);if(TYPEN[o.typ].pol)this.blauLicht(k++,o,e,t);else this.gischt(o,e,dt)}for(const o of this.gg)L(o,Math.PI);for(const o of this.pol){const e=L(o,0);if(!o.wreck)this.blauLicht(k++,o,e,t);this.gischt(o,e,dt)}F.end();
     if(this.aktiv){this.gischt({R,s:p.s,d:p.d,v:p.v,L:4.5,W:1.85,typ:'ich'},q,dt);if(this.nitroAn)for(const s of[-.55,.55]){const e=R.pos(p.s-2.35,p.d+s,.32,oQ);this.part.add(e.x,e.y,e.z,Math.sin(e.h)*(p.v-9),0,-Math.cos(e.h)*(p.v-9),.30,.10,[1.2,2.8,9],1,{sp:1})}
-      if(p.hp<=1||this.ende?.art==='schrott')if(chance(dt*26)){const e=R.pos(p.s+1.5,p.d,.9,oQ);this.part.add(e.x,e.y,e.z,Math.sin(e.h)*p.v*.6,1.5,-Math.cos(e.h)*p.v*.6,.6,1.1,[.10,.10,.11],.5,{grow:3,drag:.8})}
-      if(this.squeal>.35&&U.uWet.value<.6&&chance(dt*40)){const e=R.pos(p.s-1.4,p.d+rand(-.8,.8),.2,oQ);this.part.add(e.x,e.y,e.z,Math.sin(e.h)*p.v*.3,.6,-Math.cos(e.h)*p.v*.3,.7,.9,[.6,.6,.62],.22,{grow:3.4,drag:1})}
+      if(p.hp<=1||this.ende?.art==='schrott')if(chance(dt*26)){const e=R.pos(p.s+1.5,p.d,.9,oQ);this.part.add(e.x,e.y,e.z,Math.sin(e.h)*p.v*.6,1.5,-Math.cos(e.h)*p.v*.6,.6,1.1,[.10,.10,.11],.5,{grow:3,drag:.8,sp:.3})}
+      if(this.squeal>.35&&U.uWet.value<.6&&chance(dt*40)){const e=R.pos(p.s-1.4,p.d+rand(-.8,.8),.2,oQ);this.part.add(e.x,e.y,e.z,Math.sin(e.h)*p.v*.3,.6,-Math.cos(e.h)*p.v*.3,.7,.9,[.6,.6,.62],.26,{grow:3.4,drag:1,sp:.3})}
       if(p.platt>0&&chance(dt*50)){const e=R.pos(p.s-1.4,p.d+rand(-.9,.9),.08,oQ);this.part.funken(e.x,e.y,e.z,Math.sin(e.h)*p.v*.6,1,-Math.cos(e.h)*p.v*.6,2)}}
     this.dinge.zeichne(this,t);this.part.step(dt);this.kamera(dt);
     // Tunnelbelichtung

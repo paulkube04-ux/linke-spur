@@ -6,6 +6,7 @@ import {clamp,lerp,smooth,noise2,fbm,rng,canvas} from './util.js';
 import {DS,LANE,MED,EDGE_R,EDGE_L,HK,geo,hugel} from './strecke.js';
 
 const CH=100;
+const rechts=(R,s)=>R.sM&&s<R.sM?lerp(EDGE_R-1.6,EDGE_R,smooth(R.sM-90,R.sM,s)):EDGE_R;
 /* ---------- Geometrie-Sammler ---------- */
 class Bau{constructor(o){this.o=o;this.p=[];this.n=[];this.c=[];this.q=[]}
   v(P,N,C,r,m){this.p.push(P[0]-this.o.x,P[1]-this.o.y,P[2]-this.o.z);this.n.push(...N);this.c.push(...C);this.q.push(r,m)}
@@ -50,13 +51,15 @@ export class Welt{
     add(R,s-260,s+this.q.far,0);
     for(const K of R.kz)if(K.sK-s<this.q.far+150&&K.sK-s>-700){add(K.X,0,K.X.len-1,300+Math.max(0,K.sK-s));for(const e of K.exits)if(e.road!==R)add(e.road,0,Math.min(e.road.len-1,e.road.sTer+100),200+Math.max(0,K.sK-s))}
     if(R.parent&&s<R.sFree+300){const K=R.parent.kz.find(k=>k.exits.some(e=>e.road===R));if(K)add(K.X,0,K.X.len-1,500)}
+    // Wuchs die Straße nach dem Bau weiter, ist der letzte Abschnitt nur halb da: neu bauen
+    for(const[k,[RR,i]]of want){const c=this.chunks.get(k);if(c&&c.sb<Math.min(i*CH+CH,RR.len)-.01){this.weg(c);this.chunks.delete(k)}}
     const miss=[...want].filter(([k])=>!this.chunks.has(k)).sort((a,b)=>a[1][2]-b[1][2]);
     for(const[k,[RR,i]]of miss.slice(0,budget)){const c=this.bau(reise,RR,i);c.R=RR;c.i=i;this.chunks.set(k,c);this.scene.add(c.g)}
     for(const[k,c]of this.chunks)if(!want.has(k)){const d=Math.hypot(c.m.x-cam.x,c.m.z-cam.z);if(d>950||(c.R===R&&c.i*CH<s-420)){this.weg(c);this.chunks.delete(k)}}
     return miss.length}
   /* Ein Abschnitt */
   bau(J,R,i){const sa=i*CH,sb=Math.min(sa+CH,R.len);const o=R.at(sa,{}),g=new THREE.Group();g.position.set(o.x,o.y,o.z);const m=R.at((sa+sb)/2,{});
-    const c={g,m};const P=new Bau(o),L=new Bau(o);const r=rng(R.id*7919+i*131+17);
+    const c={g,m,sb};const P=new Bau(o),L=new Bau(o);const r=rng(R.id*7919+i*131+17);
     const ramp=R.sM>0&&!R.quer,full=[Math.max(sa,ramp?R.sM:0),sb],rp=[sa,Math.min(sb,ramp?R.sM:0)],ter=[Math.max(sa,R.quer?1e9:ramp?R.sTer:0),sb];
     this.fahrbahn(g,o,R,rp,full);
     if(full[1]-full[0]>.5)this.leitplanken(P,L,R,full,r);
@@ -73,7 +76,7 @@ export class Welt{
       for(let i=0;i<=n;i++){const s=lerp(a,b,i/n);R.at(s,q);const cx=Math.cos(q.h),sx=Math.sin(q.h),l=R.quer?-5.625:R.left(s),t=tun(s);let ex=0;for(const e of R.ex)if(s>=e.s0&&s<=e.sG)ex=1;
         for(const d of cols(s)){pos.push(q.x+cx*d-o.x,q.y+lift-o.y,q.z+sx*d-o.z);nor.push(-Math.sin(q.h)*q.g,1,Math.cos(q.h)*q.g);rd.push(d,s-base,l,ex);tu.push(t)}}
       for(let i=0;i<n;i++)for(let j=0;j<m-1;j++){const a=st+i*m+j;idx.push(a,a+1,a+m,a+1,a+m+1,a+m)}};
-    strip(rp[0],rp[1],s=>{const l=R.left(s)-.9;return[l,lerp(l,EDGE_R-1.6,.5),EDGE_R-1.6]},.012);
+    strip(rp[0],rp[1],s=>{const l=R.left(s)-.9;const e=rechts(R,s);return[l,lerp(l,e,.5),e]},.012);
     strip(full[0],full[1],()=>[EDGE_L,-20,-14,MED,-5.7,0,5.7,EDGE_R],0);
     if(!pos.length)return;const b=new THREE.BufferGeometry();b.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));b.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));b.setAttribute('aRd',new THREE.Float32BufferAttribute(rd,4));b.setAttribute('aT',new THREE.Float32BufferAttribute(tu,1));b.setIndex(idx);
     const me=new THREE.Mesh(b,this.matR);me.receiveShadow=true;me.layers.set(1);g.add(me)}
@@ -97,13 +100,13 @@ export class Welt{
     // Leitpfosten
     for(let s=Math.ceil(a/50)*50;s<b;s+=50)for(const[d,rs]of[[EDGE_R+1.35,re],[EDGE_L-1.35,li]])if(rs.some(([x,y])=>s>=x&&s<=y)){P.box(R,s,d,-.1,.11,.86,.12,WEISS,.6);P.box(R,s,d,.76,.115,.2,.125,SCHW,.6);P.box(R,s,d,.96,.11,.06,.12,WEISS,.6);
       L.box(R,s-.065,d,.80,.05,.13,.01,[.5,.5,.5]);}}
-  rampenrand(P,R,[a,b]){const e=R.expt;const t=e?this.trenn(e):120;const rr=EDGE_R-1.6+.6;
-    this.planke(P,R,a,b,rr,1);const x=Math.max(a,t),y=Math.min(b,R.sM-(e&&e.side==='r'?115:125));
+  rampenrand(P,R,[a,b]){const e=R.expt;const t=e?this.trenn(e):120;
+    for(let s=a;s<b;s+=10){const s2=Math.min(b,s+10);this.planke(P,R,s,s2,rechts(R,(s+s2)/2)+.75,1)}const x=Math.max(a,t),y=Math.min(b,R.sM-(e&&e.side==='r'?115:125));
     if(y-x>1){const n=Math.ceil((y-x)/10);for(let i=0;i<n;i++){const s=lerp(x,y,i/n),s2=lerp(x,y,(i+1)/n),d=R.left((s+s2)/2)-1.5;P.zug(R,s,s2,[[d,.73],[d+.05,.69],[d+.06,.63],[d+.01,.565],[d+.06,.5],[d+.05,.44],[d,.4]],STAHL,.33,.85)}}}
   damm(g,o,P,R,a,b,ramp){if(b-a<.5)return;const y0=R.y0,pos=[],nor=[],ag=[],idx=[];const q={};
-    const n=Math.ceil((b-a)/DS);for(const side of[1,-1]){const st=pos.length/3;for(let i=0;i<=n;i++){const s=lerp(a,b,i/n);R.at(s,q);const isR=ramp&&s<R.sM,h=Math.max(0,q.y-y0),d=side>0?(isR?EDGE_R-1.6:EDGE_R):(isR?R.left(s)-.9:EDGE_L),d2=d+side*(2.0+h*2.0),cx=Math.cos(q.h),sx=Math.sin(q.h);
+    const n=Math.ceil((b-a)/DS);for(const side of[1,-1]){const st=pos.length/3;for(let i=0;i<=n;i++){const s=lerp(a,b,i/n);R.at(s,q);const isR=ramp&&s<R.sM,h=Math.max(0,q.y-y0),d=side>0?rechts(R,s):(isR?R.left(s)-.9:EDGE_L),d2=d+side*(2.0+h*2.0),cx=Math.cos(q.h),sx=Math.sin(q.h);
         for(const[dd,yy]of[[d,q.y-.02],[d+side*1.6,q.y-.10],[d2,y0-.22]]){pos.push(q.x+cx*dd-o.x,yy-o.y,q.z+sx*dd-o.z);nor.push(cx*side*.42,.9,sx*side*.42);ag.push(0,0)}}
-      for(let i=0;i<n;i++){const s=lerp(a,b,(i+.5)/n);const u=R.u?R.u(s):1e9;if((R.quer||s>=R.sM-40)&&Math.abs(u-MED)<27)continue;if(h0(R,s)<.02&&ramp&&s<R.sM)continue;for(let j=0;j<2;j++){const k=st+i*3+j;side>0?idx.push(k,k+1,k+3,k+1,k+4,k+3):idx.push(k,k+3,k+1,k+1,k+3,k+4)}}}
+      for(let i=0;i<n;i++){const s=lerp(a,b,(i+.5)/n);const u=R.u?R.u(s):1e9;if((R.quer||s>=R.sM-40)&&Math.abs(u-MED)<27)continue;if(ramp&&s<R.sM&&(h0(R,s)<.02||side<0&&R.expt&&s<this.trenn(R.expt)+4))continue;for(let j=0;j<2;j++){const k=st+i*3+j;side>0?idx.push(k,k+1,k+3,k+1,k+4,k+3):idx.push(k,k+3,k+1,k+1,k+3,k+4)}}}
     function h0(R,s){return R.at(s,q).y-y0}
     const me=new THREE.Mesh(gb(pos,nor,ag,idx),this.matG);me.receiveShadow=true;g.add(me);
     // Brücke über die Hauptbahn
@@ -190,7 +193,7 @@ export class Welt{
         // Baken 3-2-1
         for(const e of ex)for(let k=3;k>0;k--){const sB=e.sG-k*100;if(e===ex[1]&&k===3)continue;at(sB,s=>this.steh(g,o,P,R,s,D,.35,.62,1.9,(x,w,h)=>{x.fillStyle=BLAU;x.fillRect(0,0,w,h);T(x,String(k*100),w/2,.24,.27,'center');x.strokeStyle='#fff';x.lineWidth=.13;for(let i=0;i<k;i++){x.beginPath();x.moveTo(0,h-.18-i*.42);x.lineTo(w,h-.50-i*.42);x.stroke()}},110))}
         // Pfeil an der Trennungsinsel
-        for(const e of ex)at(e.sG+58,s=>this.steh(g,o,P,R,s,EDGE_R+.1,1.0,1.5,1.5,(x,w,h)=>{tafel(x,w,h);pfeil(x,w/2,h/2,1.1,Math.PI/4)},90));}
+        for(const e of ex)at(e.sG+this.trenn(e)+7,s=>this.steh(g,o,P,R,s,EDGE_R+.9,1.0,1.5,1.5,(x,w,h)=>{tafel(x,w,h);pfeil(x,w/2,h/2,1.1,Math.PI/4)},90));}
       // Entfernungstafel und Autobahnnummer nach dem Kreuz
       const e0=Math.max(leg.s0+760,R.sM?R.sFree+120:120);
       at(e0,s=>this.steh(g,o,P,R,s,D,1.4,4.4,.55+leg.z.length*.68+.85,(x,w,h)=>{tafel(x,w,h);nummer(x,r,w/2-.45,.26,.74);leg.z.forEach((q,i)=>{T(x,q.n,.3,1.45+i*.68,.50,'left','#fff',600,w-1.5);T(x,String(q.km),w-.3,1.45+i*.68,.50,'right')})},90));

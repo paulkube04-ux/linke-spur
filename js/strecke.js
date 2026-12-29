@@ -54,10 +54,12 @@ export class Road{
 
 /* ---------- Reise ---------- */
 const KRUEMM=1/620;
+// So weit muss die Strecke vorausberechnet sein, damit Kreuze feststehen, bevor Bäume und Leitplanken gebaut werden
+export const VORAUS=3400;
 export const hugel=la=>la>53?.18:la>52?.28:la>51.3?.75:la>49.8?1:la>48.4?.85:.7;
 export class Reise{
   constructor(arc,f0=0,onKreuz){this.onKreuz=onKreuz;const[lo,la]=geo(arc,f0);this.start={lo,la};
-    const R=new Road(0,0,0,heading(arc,f0));this.R=R;R.sFree=0;this.addLeg(R,arc,-f0*this.legLen(arc),f0);this.ensure(R,1700)}
+    const R=new Road(0,0,0,heading(arc,f0));this.R=R;R.sFree=0;this.addLeg(R,arc,-f0*this.legLen(arc),f0);this.ensure(R,VORAUS)}
   legLen(arc){return clamp(2300+arc.e.km*46,3000,6800)}
   addLeg(R,arc,s0){const L=this.legLen(arc),o=optionen(arc);const leg={arc,s0,s1:s0+L,o,z:ziele(arc),tun:[]};
     if(leg.s1<900){leg.s0+=900-leg.s1;leg.s1=900}
@@ -92,7 +94,7 @@ export class Reise{
       for(let i=0;i<lead/DS;i++)B.push(0,climb((i+1)*DS)-climb(i*DS));ks.forEach((k,i)=>B.push(k,climb(lead+(i+1)*DS)-climb(lead+i*DS)));
       B.H[B.H.length-1]=p.h+theta;B.sM=turn;const sg=side==='r'?1:-1;const u=s=>uM+sg*(s-turn);B.u=u;
       B.sTer=turn+(side==='r'?530-uM:uM+530);B.sFree=turn+(side==='r'?660-uM:uM+680);
-      while(B.len<B.sFree){const s=B.len;B.push(0,yX(u(s+DS))-yX(u(s)))}
+      while(B.len<Math.ceil(B.sFree/100)*100){const s=B.len;B.push(0,yX(u(s+DS))-yX(u(s)))}
       B.parent=R;this.addLeg(B,o,turn);B.legs[0].s1=turn+Math.max(this.legLen(o),2600);
       const E={side,sG,road:B,o,K,z:ziele(o),s0:sG-450};E.par=R;B.expt=E;B.y0=c0;K.exits.push(E);R.ex.push(E);return E};
     const a=mk('r',215,Math.PI/2,60),b=mk('l',118,Math.PI*1.5,45);

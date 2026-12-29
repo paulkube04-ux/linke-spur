@@ -56,6 +56,8 @@ export class Bild{
     if((this.frame%this.q.reflEvery===0||!this.did)&&o.n){this.did=true; // gespiegelte Kamera unter der Fahrbahn
       const v=this.vc,p=cam.position,d=o.n.dot(t1.copy(p).sub(o.pt));v.position.copy(p).addScaledVector(o.n,-2*d);
       const f=cam.getWorldDirection(t2),u=t3.setFromMatrixColumn(cam.matrixWorld,1);f.addScaledVector(o.n,-2*f.dot(o.n));u.addScaledVector(o.n,-2*u.dot(o.n));v.up.copy(u);v.lookAt(t1.copy(v.position).add(f));v.projectionMatrix.copy(cam.projectionMatrix);v.projectionMatrixInverse.copy(cam.projectionMatrixInverse);v.updateMatrixWorld();
+      // Schräge Schnittebene: Was unter der Fahrbahn liegt (Brückenträger, Dämme), darf sich nicht spiegeln
+      const pe=t4.set(o.n.x,o.n.y,o.n.z,-o.n.dot(o.pt)-.04);const M=t5.copy(v.matrixWorld).transpose();pe.applyMatrix4(M);const e=v.projectionMatrix.elements;const qx=(Math.sign(pe.x)+e[8])/e[0],qy=(Math.sign(pe.y)+e[9])/e[5],qw=(1+e[10])/e[14];const k=2/(pe.x*qx+pe.y*qy-pe.z+pe.w*qw);e[2]=pe.x*k;e[6]=pe.y*k;e[10]=pe.z*k+1;e[14]=pe.w*k;v.projectionMatrixInverse.copy(v.projectionMatrix).invert();
       R.setRenderTarget(this.rr);R.render(this.scene,v)}
     U.uReflOn.value=1;cam.layers.enable(1);cam.layers.enable(2);
     R.setRenderTarget(this.rt);R.render(this.scene,cam);U.uReflOn.value=0;
@@ -64,4 +66,4 @@ export class Bild{
     for(let i=this.bl.length-2;i>=0;i--){const m=this.up;m.uniforms.t.value=s.texture;m.uniforms.b.value=this.bl[i].texture;m.uniforms.px.value.set(.5/s.width,.5/s.height).multiplyScalar(1.4);this.pass(m,this.bu[i]);s=this.bu[i]}
     const f=this.fin.uniforms;f.t.value=this.rt.texture;f.b.value=s.texture;f.mirOn.value=o.mirror?1:0;this.pass(this.fin,null)}
 }
-const t1=new THREE.Vector3(),t2=new THREE.Vector3(),t3=new THREE.Vector3();
+const t1=new THREE.Vector3(),t2=new THREE.Vector3(),t3=new THREE.Vector3(),t4=new THREE.Vector4(),t5=new THREE.Matrix4();
