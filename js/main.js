@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {Bild,STUFEN} from './bild.js';
 import {U,setSky,texturenLaden} from './stoffe.js';
+import {LEICHT} from './stoffe.js';
 import {Welt} from './welt.js';
 import {Fuhrpark} from './fuhrpark.js';
 import {Partikel,Regen} from './effekte.js';
@@ -27,23 +28,25 @@ const canvas=document.getElementById('bild');
 const R=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.NoToneMapping;R.info.autoReset=false;
 let gpu='';function vorschlag(){let n='';try{const g=R.getContext(),x=g.getExtension('WEBGL_debug_renderer_info');n=x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):''}catch(e){}gpu=(n.match(/ANGLE \([^,]*, ([^,]*?)( Direct3D| OpenGL| \(0x|,|\))/)?.[1]||n).slice(0,60);if(mobil)return'niedrig';if(/swiftshader|llvmpipe/i.test(n))return'niedrig';if(/Apple M|RTX|Radeon (RX|Pro)|GTX 1[06]|GTX 9|Arc/i.test(n))return'hoch';return'mittel'}
 const cfg=sp.cfg={grafik:vorschlag(),lenkung:'spur',autogas:mobil,zeit:'lauf',wetter:'lauf',musik:true,ton:.8,...sp.cfg};
+// Schwache Grafikkarten bekommen einmalig die leichte Stufe, danach gilt die eigene Wahl
+const schwach=/Intel|UHD|Iris|Vega|610M|Radeon\(TM\) Graphics/i.test(gpu||(vorschlag(),gpu));if(schwach&&!cfg.leichtDa){cfg.grafik='leicht';cfg.leichtDa=1}
 if(STUFEN[q.get('g')])cfg.grafik=q.get('g');
-const stufe=cfg.grafik,Q={...STUFEN[stufe]};if(q.has('dpr'))Q.dpr=+q.get('dpr');
+const stufe=cfg.grafik,einfach=stufe==='leicht'||stufe==='niedrig',Q={...STUFEN[stufe]};LEICHT.an=stufe==='leicht';document.documentElement.classList.toggle('leicht',LEICHT.an||schwach);if(LEICHT.an)R.shadowMap.enabled=false;if(q.has('dpr'))Q.dpr=+q.get('dpr');
 
 const lb=document.getElementById('ladebalken'),lt=document.getElementById('ladetext');const lade=(v,t)=>{lb.style.width=v*100+'%';if(t)lt.textContent=t;return new Promise(r=>setTimeout(r,16))};
 const zeiten={tag:13.2,abend:18.35,nacht:22.6};
 
 class App{
   constructor(){this.sp=sp;this.cfg=cfg;this.gespielt=new Set();this.I={gas:false,brems:false,nitro:false,auto:false,x:0,links:0,rechts:0,tB:false,tN:false};this.gpu=gpu;this.uhr=q.has('uhr')?+q.get('uhr'):17.6;this.regen=q.has('regen')?+q.get('regen'):0;this.regenZiel=this.regen;this.wetterT=55;this.nass=this.regen>0?1:.25;this.wolken=.45;this.wagen={};this.bild={};this.fps=60;this.langsam=0;this.weiterN=0}
-  async start(){await lade(.05,'Verkehr rollt an');const[daten]=await Promise.all([holen('verkehr'),texturenLaden(stufe==='niedrig'?4:12)]);await lade(.3,'Autobahn wird gebaut');
+  async start(){await lade(.05,'Verkehr rollt an');const[daten]=await Promise.all([holen('verkehr'),texturenLaden(einfach?4:12)]);await lade(.3,'Autobahn wird gebaut');
     const sc=this.sc=new THREE.Scene();this.B=new Bild(R,sc,Q);this.welt=new Welt(sc,Q);const matP=this.welt.matP;const dyn=this.B.cube?this.B.cube.texture:null;
-    const sun=this.sun=new THREE.DirectionalLight();sun.castShadow=true;sun.shadow.mapSize.set(Q.shadow,Q.shadow);const e=this.schattenE=Q.shadow>2100?78:Q.shadow>1100?62:46;Object.assign(sun.shadow.camera,{left:-e,right:e,top:e,bottom:-e,near:10,far:460});sun.shadow.bias=-.0004;sun.shadow.normalBias=.035;sc.add(sun,sun.target);
-    this.scheinw=new THREE.SpotLight('#fff3e0',0,120,.42,.7,1.3);sc.add(this.scheinw,this.scheinw.target);const bl=[0,1].map(()=>{const l=new THREE.PointLight('#2a62ff',0,42,1.6);l.userData={o:null,t:0};sc.add(l);return l});
+    const sun=this.sun=new THREE.DirectionalLight();sun.castShadow=true;sun.shadow.mapSize.set(Q.shadow,Q.shadow);const e=this.schattenE=Q.shadow>2100?78:Q.shadow>1100?62:46;Object.assign(sun.shadow.camera,{left:-e,right:e,top:e,bottom:-e,near:10,far:460});sun.shadow.bias=-.0004;sun.shadow.normalBias=.035;sc.add(sun,sun.target);if(LEICHT.an)sun.castShadow=false;
+    this.scheinw=new THREE.SpotLight('#fff3e0',0,120,.42,.7,1.3);sc.add(this.scheinw,this.scheinw.target);if(LEICHT.an)this.scheinw.visible=false;const bl=[0,1].map(()=>{const l=new THREE.PointLight('#2a62ff',0,42,1.6);l.userData={o:null,t:0};sc.add(l);return l});
     this.fuhr=new Fuhrpark(sc,matP,Q.verkehr*1.5+8|0,dyn,stufe==='hoch',daten);{const leer=new THREE.WebGLCubeRenderTarget(4,{type:THREE.HalfFloatType}).texture;this.B.wuerfelAn=an=>{const t=an?dyn:leer;this.fuhr.u.uDyn.value=t;this.fuhr.u.uDynOn.value=an?1:0;for(const u of this.fuhr.mats){u.uDyn.value=t;u.uDynOn.value=an?1:0}}}
     await lade(.5,'Dein Auto wird gewaschen');
     this.ui=new UI(this);this.ui.handy(mobil);this.klang=new Klang();this.klang.vol=cfg.ton;this.klang.mus=cfg.musik;
-    this.S=new Spiel({scene:sc,welt:this.welt,fuhr:this.fuhr,part:new Partikel(sc),regen:new Regen(sc,stufe==='niedrig'?600:1300),klang:this.klang,dinge:new Dinge(sc,matP),ui:this.ui,cfg,q:Q,bl,dichte:stufe==='niedrig'?.5:1});
-    await this.setzeAuto(sp.auto);await lade(.7,'Kreuze werden gelegt');this.groesse();addEventListener('resize',()=>this.groesse());this.neuStart();this.himmel(0,true);this.S.zeichne(0);this.weltFertig();this.regler=new Regler(this.B,Q,this,q.has('spar')?+q.get('spar'):cfg.spar?.[stufe]??(stufe==='hoch'?0:/Intel|UHD|Iris|Vega|610M|Radeon\(TM\) Graphics/i.test(gpu)?5:1));await lade(.88,'Tank voll');
+    this.S=new Spiel({scene:sc,welt:this.welt,fuhr:this.fuhr,part:new Partikel(sc),regen:new Regen(sc,einfach?600:1300),klang:this.klang,dinge:new Dinge(sc,matP),ui:this.ui,cfg,q:Q,bl,dichte:einfach?.5:1});
+    await this.setzeAuto(sp.auto);await lade(.7,'Kreuze werden gelegt');this.groesse();addEventListener('resize',()=>this.groesse());this.neuStart();this.himmel(0,true);this.S.zeichne(0);this.weltFertig();this.regler=new Regler(this.B,Q,this,q.has('spar')?+q.get('spar'):cfg.spar?.[stufe]??(stufe==='hoch'?0:LEICHT.an?6:schwach?5:1));await lade(.88,'Tank voll');
     R.setRenderTarget(this.B.rt);R.compile(this.sc,this.S.cam);R.setRenderTarget(null);this.eingabe();this.ui.startbild();this.bildZeigen(.016,true);await lade(1);document.getElementById('laden').classList.add('weg');this.bereit=true;this.vor=performance.now();if(!q.has('hand'))requestAnimationFrame(t=>this.schleife(t));AUTOS.filter(a=>sp.besitz[a.k]).forEach(a=>holen(a.k).catch(()=>{}))}
   weltFertig(){let n=0;const S=this.S;do n=this.welt.update(S.J,S.R,S.p.s,S.cm,60);while(n)}
   /* ---------- Autos ---------- */

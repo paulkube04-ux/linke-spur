@@ -43,7 +43,7 @@ export class Welt{
     this.matL=new THREE.MeshBasicMaterial({vertexColors:true,fog:false});withFog(this.matL);
     this.tree=new THREE.PlaneGeometry(1,1);this.tree.translate(0,.5,0);
     this.chunks=new Map();this.queue=[];this.signMats=new Set();this.rotors=[];this.time=0;
-    this.tan=new THREE.MeshStandardMaterial({color:'#9aa0a4',roughness:.6,metalness:.6})}
+    this.tan=new THREE.MeshStandardMaterial({color:'#9aa0a4',roughness:.6,metalness:.6});withFog(this.tan)}
   reset(){for(const c of this.chunks.values())this.weg(c);this.chunks.clear();this.queue=[];this.rotors=[]}
   weg(c){this.scene.remove(c.g);c.g.traverse(o=>{if(o.geometry&&!o.userData.shared)o.geometry.dispose();if(o.userData.tex){o.userData.tex.dispose();o.material.dispose();this.signMats.delete(o.material)}});this.rotors=this.rotors.filter(r=>r.c!==c)}
   /* Auswahl der nötigen Abschnitte */

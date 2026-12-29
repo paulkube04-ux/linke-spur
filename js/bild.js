@@ -8,12 +8,13 @@ import {clamp} from './util.js';
 const HF=THREE.HalfFloatType,VS='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const fsq=(fs,u)=>new THREE.ShaderMaterial({uniforms:u,vertexShader:VS,fragmentShader:fs,depthTest:false,depthWrite:false});
 export const STUFEN={ // Grafikstufen
+ leicht:{dpr:1,msaa:0,refl:.1,reflEvery:1,cube:0,mirror:.6,mirEvery:4,shadow:256,far:560,trees:.34,halme:0,wolken:384,wolkTeile:128,gi:0,ssr:0,bloom:3,verkehr:16},
  niedrig:{dpr:1,msaa:0,refl:.35,reflEvery:2,cube:0,mirror:.65,mirEvery:3,shadow:1024,far:750,trees:.55,halme:110,wolken:512,wolkTeile:64,gi:0,ssr:0,bloom:4,verkehr:22},
  mittel:{dpr:1.25,msaa:2,refl:.5,reflEvery:1,cube:96,mirror:1,mirEvery:2,shadow:2048,far:950,trees:.85,halme:300,wolken:768,wolkTeile:56,gi:9,ssr:16,bloom:5,verkehr:28},
  hoch:{dpr:1.6,msaa:4,refl:.6,reflEvery:1,cube:160,mirror:1,mirEvery:2,shadow:3072,far:1150,trees:1.15,halme:560,wolken:1152,wolkTeile:48,gi:16,ssr:26,bloom:6,verkehr:32},
 };
 export class Bild{
-  constructor(R,scene,q){this.sparsam=0;this.msaa=q.msaa;this.schattenJede=1;this.R=R;this.scene=scene;this.q=q;this.cam2=new THREE.OrthographicCamera(-1,1,1,-1,0,1);this.quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2));this.quad.frustumCulled=false;
+  constructor(R,scene,q){this.sparsam=0;this.msaa=q.msaa;this.leicht=!q.halme;this.schattenJede=1;this.R=R;this.scene=scene;this.q=q;this.cam2=new THREE.OrthographicCamera(-1,1,1,-1,0,1);this.quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2));this.quad.frustumCulled=false;
     this.sky=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),skyMaterial());this.sky.frustumCulled=false;this.sky.renderOrder=999;scene.add(this.sky);
     this.envS=new THREE.Scene();this.envS.add(new THREE.Mesh(new THREE.SphereGeometry(10,48,32),new THREE.ShaderMaterial({uniforms:U,side:THREE.BackSide,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader:SKY+'varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=himmel(n,.12);vec3 g=uFogC*.20+uSunCol*.03;c=mix(c,g,smoothstep(.02,-.06,n.y));gl_FragColor=vec4(min(c,vec3(9.)),1.);}'})));
@@ -54,6 +55,7 @@ export class Bild{
        s=aces(s);s=pow(s,vec3(1./2.2));s=mix(s,s*s*(3.-2.*s),.16);
        float l=dot(s,vec3(.3,.59,.11));s=mix(vec3(l),s,1.10-gray*1.0);s+=(h(gl_FragCoord.xy+fract(time)*61.)-.5)*.018;s=mix(s,vec3(.75,.05,.03),hit*.22*smoothstep(.05,.45,r2));
        gl_FragColor=vec4(s,1.);}`,{t:{value:null},b:{value:null},mir:this.mTex,exp_:{value:1},speed:{value:0},time:U.uTime,rain:{value:0},nitro:{value:0},welle:{value:1},stoss:{value:0},sch:{value:.1},px:{value:new THREE.Vector2(.001,.001)},nf:{value:new THREE.Color(1,.7,.2)},hit:{value:0},gray:{value:0},bloom:{value:.16},mirOn:{value:0},mirR:{value:new THREE.Vector4(.37,.82,.26,.14)},asp:{value:1}});
+    if(this.leicht)this.fin.fragmentShader=this.fin.fragmentShader.replace('i<8;i++','i<4;i++').replace('(float(i)+j)/8.','(float(i)+j)/4.').replace('s/=8.','s/=4.');
     this.pre.uniforms.ex=this.fin.uniforms.exp_;this.scale=1}
   size(w,h){// Die Leinwand bleibt immer voll aufgelöst, nur die 3D-Szene wird bei Bedarf kleiner gezeichnet und nachgeschärft
     const dpr=Math.min(window.devicePixelRatio||1,this.q.dpr),W0=Math.max(2,Math.round(w*dpr)),H0=Math.max(2,Math.round(h*dpr)),W=Math.max(2,Math.round(W0*this.scale)),H=Math.max(2,Math.round(H0*this.scale));if(this.W===W&&this.H===H&&this.W0===W0&&this.H0===H0&&this.rt.samples===this.msaa)return;this.W=W;this.H=H;
@@ -64,20 +66,20 @@ export class Bild{
   // Schatten mit vier statt neun Proben; wirkt erst nach neuem Übersetzen der Materialien
   einfach(an){const t=an?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;if(this.R.shadowMap.type===t)return;this.R.shadowMap.type=t;this.scene.traverse(o=>{for(const m of[o.material].flat())if(m)m.needsUpdate=true})}
   pass(mat,to){this.quad.material=mat;this.R.setRenderTarget(to);this.R.render(this.quad,this.cam2)}
-  env(neu){if(neu)this.wolken.alles();const n=this.pm.fromScene(this.envS,0,.1,30,{size:128});if(this.er)this.er.dispose();this.er=n;this.scene.environment=n.texture}
+  env(neu){if(neu)this.wolken.alles();if(this.leicht)return;const n=this.pm.fromScene(this.envS,0,.1,30,{size:128});if(this.er)this.er.dispose();this.er=n;this.scene.environment=n.texture}
   // o: {cam, pt, n (Straßenebene), car (Gruppe), mirror (Kamera), ...}
   render(o){const R=this.R,cam=o.cam;this.frame++;cam.updateMatrixWorld();R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=this.frame%this.schattenJede===0||!!o.allFaces;const nass=U.uWet.value>.35,sp=this.sparsam;
-    U.uReflOn.value=0;this.wolken.schritt();
+    U.uReflOn.value=0;if(!this.leicht||this.frame%6===0)this.wolken.schritt();
     if(this.cube&&o.car&&(o.allFaces||this.frame%(sp?3:2)===0)){const c=this.cc;c.position.copy(o.car.position);c.position.y+=.9;c.updateMatrixWorld();const vis=o.car.visible;o.car.visible=false;this.wuerfelAn?.(false);const k=o.allFaces?6:1;for(let i=0;i<k;i++){R.setRenderTarget(this.cube,this.face);R.render(this.scene,c.children[this.face]);this.face=(this.face+1)%6}o.car.visible=vis;this.wuerfelAn?.(true)}
     if(!o.mirror)this.mDa=false;
     if(o.mirror&&(!this.mDa||this.frame%this.q.mirEvery===1)){this.mDa=true;R.setRenderTarget(this.rm);const v=o.car.visible;o.car.visible=false;o.mirror.layers.enable(1);R.render(this.scene,o.mirror);o.car.visible=v}
-    if((this.frame%(nass?Math.max(this.q.reflEvery,sp>1?2:1):sp?4:2)===0||!this.did)&&o.n){this.did=true; // gespiegelte Kamera unter der Fahrbahn
+    if((this.frame%(nass?Math.max(this.q.reflEvery,sp>1?2:1):sp?4:2)===0||!this.did)&&o.n&&!this.leicht){this.did=true; // gespiegelte Kamera unter der Fahrbahn
       const v=this.vc,p=cam.position,d=o.n.dot(t1.copy(p).sub(o.pt));v.position.copy(p).addScaledVector(o.n,-2*d);
       const f=cam.getWorldDirection(t2),u=t3.setFromMatrixColumn(cam.matrixWorld,1);f.addScaledVector(o.n,-2*f.dot(o.n));u.addScaledVector(o.n,-2*u.dot(o.n));v.up.copy(u);v.lookAt(t1.copy(v.position).add(f));v.projectionMatrix.copy(cam.projectionMatrix);v.projectionMatrixInverse.copy(cam.projectionMatrixInverse);v.updateMatrixWorld();
       // Schräge Schnittebene: Was unter der Fahrbahn liegt (Brückenträger, Dämme), darf sich nicht spiegeln
       const pe=t4.set(o.n.x,o.n.y,o.n.z,-o.n.dot(o.pt)-.04);const M=t5.copy(v.matrixWorld).transpose();pe.applyMatrix4(M);const e=v.projectionMatrix.elements;const qx=(Math.sign(pe.x)+e[8])/e[0],qy=(Math.sign(pe.y)+e[9])/e[5],qw=(1+e[10])/e[14];const k=2/(pe.x*qx+pe.y*qy-pe.z+pe.w*qw);e[2]=pe.x*k;e[6]=pe.y*k;e[10]=pe.z*k+1;e[14]=pe.w*k;v.projectionMatrixInverse.copy(v.projectionMatrix).invert();
       R.setRenderTarget(this.rr);R.render(this.scene,v)}
-    U.uReflOn.value=1;cam.layers.enable(1);cam.layers.enable(2);
+    U.uReflOn.value=this.leicht?0:1;cam.layers.enable(1);cam.layers.enable(2);
     R.setRenderTarget(this.rt);R.render(this.scene,cam);U.uReflOn.value=0;
     // Leuchten
     const bild=this.nl&&this.giAn?this.nl.zeichne(this,this.rt,cam):this.rt;let s=bild;this.bl.forEach((t,i)=>{const m=i?this.dn:this.pre;m.uniforms.t.value=s.texture;m.uniforms.px.value.set(1/s.width,1/s.height);this.pass(m,t);s=t});

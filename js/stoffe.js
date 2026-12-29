@@ -61,9 +61,34 @@ export function withFog(mat){ // eigener Nebel, passend zum Himmel
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vFW;').replace('#include <project_vertex>',`#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvFW=(modelMatrix*q).xyz;}`);
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec3 vFW;uniform vec3 uFogC,uSun,uGlow;uniform float uFogD;uniform sampler2D uWN;uniform vec4 uWP;${DECKE}${FOG}`)
      .replace('#include <lights_fragment_begin>',LFB)
-     .replace('#include <opaque_fragment>',`{float ff=fogF(vFW);vec3 vd=normalize(vFW-cameraPosition);outgoingLight=mix(outgoingLight,uFogC+uGlow*.35*pow(max(dot(vd,uSun),0.),8.),ff);}\n#include <opaque_fragment>`)};
+     .replace('#include <opaque_fragment>',`{float ff=fogF(vFW);vec3 vd=normalize(vFW-cameraPosition);outgoingLight=mix(outgoingLight,uFogC+uGlow*.35*pow(max(dot(vd,uSun),0.),8.),ff);}\n#include <opaque_fragment>`);
+    if(LEICHT.an){s.uniforms.uLSo=U.uSunCol;s.uniforms.uLHo=U.uHor;s.uniforms.uLZe=U.uZen;s.uniforms.uKh=U.uHead;s.uniforms.uKd=U.uHeadD;s.uniforms.uKn={value:mat.userData.keinKegel?0:2.2};
+      s.fragmentShader=s.fragmentShader.replace('varying vec3 vFW;','varying vec3 vFW;uniform vec3 uLSo,uLHo,uLZe;uniform vec4 uKh,uKd;uniform float uKn;').replace(LFB,()=>LICHT_LEICHT).replace('#include <lights_fragment_maps>','')}};
   const key=mat.customProgramCacheKey?.bind(mat);const own=Object.prototype.hasOwnProperty.call(mat,'customProgramCacheKey');mat.customProgramCacheKey=()=>'nebel'+(own?key():mat.type+mat.id);return mat}
 
+// Stufe „Leicht“: Sonne, Himmelslicht und einfache Himmelsspiegelung direkt gerechnet, ohne Umgebungskarte, Schattenkarte und Lichtschleifen
+export const LEICHT={an:false};
+const LICHT_LEICHT=`
+#undef RE_Direct
+#undef RE_IndirectDiffuse
+#undef RE_IndirectSpecular
+ vec3 geometryPosition=-vViewPosition,geometryNormal=normal,geometryViewDir=normalize(vViewPosition),geometryClearcoatNormal=normal;
+ {vec3 lN=inverseTransformDirection(normal,viewMatrix),lV=normalize(vFW-cameraPosition);float met=metalnessFactor,rau=roughnessFactor,gl=(1.-rau)*(1.-rau);
+  vec3 alb=diffuseColor.rgb*(1.-met),F0=mix(vec3(.04),diffuseColor.rgb,met);float dl=max(dot(lN,uSun),0.);
+  reflectedLight.directDiffuse+=alb*uLSo*dl*.357;
+  reflectedLight.indirectDiffuse+=alb*mix(uFogC*.24+uLSo*.02,uLHo*.55+uLZe*.45,lN.y*.5+.5);
+  vec3 r=reflect(lV,lN);float ct=max(dot(-lV,lN),0.),f5=pow(1.-ct,5.);float w=mix(.35,.03,gl);
+  vec3 hi=mix(uFogC*.22,mix(uLHo,uLZe,pow(max(r.y,0.),.45)),smoothstep(-w,w,r.y));
+  float e=mix(6.,700.,gl*gl);float sp=pow(max(dot(r,uSun),0.),e)*(.04+gl*1.6)*step(.001,dl);
+  vec3 F=F0+(max(vec3(1.-rau),F0)-F0)*f5;reflectedLight.indirectSpecular+=hi*F*mix(.55,1.,gl);reflectedLight.directSpecular+=uLSo*F*sp;
+  #ifdef USE_CLEARCOAT
+  clearcoatSpecularIndirect+=(hi+uLSo*pow(max(dot(r,uSun),0.),900.)*3.)*(.04+.96*f5);
+  #endif
+  vec3 kv=vFW-uKh.xyz;float kf=dot(kv.xz,uKd.xy),kl=dot(kv.xz,vec2(-uKd.y,uKd.x));if(uKh.w>.02)reflectedLight.directDiffuse+=alb*uKh.w*uKn*smoothstep(4.,25.,kf)*exp(-kf*.018)*exp(-pow(kl/(3.+kf*.33),2.))*exp(-max(kv.y-1.,0.)*.22)*(.35+.65*max(dot(lN,-lV),0.));
+  #if NUM_POINT_LIGHTS>0
+  for(int i=0;i<2;i++){vec3 b=(i==0?pointLights[0].position:pointLights[1].position)+vViewPosition;float d2=dot(b,b);vec3 bc=i==0?pointLights[0].color:pointLights[1].color;reflectedLight.directDiffuse+=alb*bc*(.32/(1.+pow(d2,.8)))*max(1.-d2/1764.,0.)*max(dot(normal,b)/sqrt(d2+.01),0.);}
+  #endif
+ }`;
 /* ---------- Fahrbahn ---------- */
 export function roadMaterial(){const m=new THREE.MeshStandardMaterial({color:'#fff',roughness:.8,metalness:0});
   m.onBeforeCompile=s=>{for(const k of['uNoise','uWet','uRefl','uReflOn','uRes','uNight','uTunnel','uTime','uHead','uHeadD','uReflLod'])s.uniforms[k]=U[k];s.uniforms.tAs={value:TX.asphalt};
@@ -115,7 +140,7 @@ float da(float s,float per,float on){float f=fwidth(s);float x=mod(s,per);float 
   float dry=.18*(1.-gW);float k=mix(F*(.30+.62*gW),F*1.0,gP);k=max(k*max(gW,0.)*1.0,F*dry);k*=1.-vT*.55;
   outgoingLight=mix(outgoingLight,min(c,vec3(14.)),clamp(k,0.,1.));}
  #include <opaque_fragment>`)};
-  m.customProgramCacheKey=()=>'strasse';return withFog(m)}
+  m.userData.keinKegel=true;m.customProgramCacheKey=()=>'strasse';return withFog(m)}
 
 /* ---------- Boden ---------- */
 export function groundMaterial(){const m=new THREE.MeshStandardMaterial({roughness:1,metalness:0});
