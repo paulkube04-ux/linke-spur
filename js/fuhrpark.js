@@ -1,7 +1,7 @@
 // Zeichnet alle Fremdfahrzeuge gebündelt (Instanzen) samt Rädern, Schatten und Lichtkegeln
 import * as THREE from 'three';
 import * as A from './autos.js';
-import {withFog,U} from './stoffe.js';
+import {withFog,U,GLANZ} from './stoffe.js';
 import {canvas,pick} from './util.js';
 import {geometrie} from './wagen.js';
 export const LACK=['#c9ccd0','#e9e9e7','#0c0d0f','#3a3f45','#6b7278','#101c33','#7a1014','#1d3a63','#8a8d8f','#2b3a2e','#b8b2a4','#24272b'].map(c=>new THREE.Color(c));
@@ -33,7 +33,7 @@ export function verkehrMaterial(u,pol){const m=new THREE.MeshStandardMaterial({v
       diffuseColor.rgb*=smoothstep(.05,.4,vLoc.y)*.5+.5;`)
      .replace('#include <roughnessmap_fragment>','float roughnessFactor=vRM.x;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vRM.y;')
      .replace('#include <emissivemap_fragment>',`{float re=ist(2.)*step(0.,vLoc.z);float bl=smoothstep(.62,.72,abs(vLoc.x))*(vLoc.x<0.?vSt.z:vSt.w)*(ist(2.)+ist(3.));totalEmissiveRadiance+=vec3(1.,.025,.015)*re*vSt.y*4.2+vec3(1.,.95,.86)*ist(3.)*vSt.x*5.+vec3(1.,.3,.0)*bl*7.;}`)
-     .replace('#include <opaque_fragment>',`{if(uDynOn>.5){vec3 I=normalize(vWP),N=normalize(vWN);if(dot(I,N)>0.)N=-N;float f=.045+.955*pow(1.-max(dot(-I,N),0.),5.);vec3 d=min(textureCube(uDyn,reflect(I,N)).rgb,vec3(6.));outgoingLight+=d*f*.8*max(ist(1.),ist(4.))*smoothstep(.1,.4,vLoc.y);}}\n#include <opaque_fragment>`)};
+     .replace('#include <opaque_fragment>',`{if(uDynOn>.5){vec3 I=normalize(vWP),N=normalize(vWN);if(dot(I,N)>0.)N=-N;float f=.045+.955*pow(1.-max(dot(-I,N),0.),5.);vec3 d=min(textureCube(uDyn,reflect(I,N)).rgb,vec3(6.));outgoingLight+=d*f*.8*max(ist(1.),ist(4.))*smoothstep(.1,.4,vLoc.y);}}\n#include <opaque_fragment>`).replace('#include <dithering_fragment>',GLANZ('ist(1.)*.6+ist(4.)*.8'))};
   m.customProgramCacheKey=()=>'verkehr'+!!pol;return withFog(m)}
 function balken(H,z){const gs=[];for(const s of[-1,1]){const g=new THREE.CapsuleGeometry(.062,.34,6,14).toNonIndexed();g.rotateZ(Math.PI/2);g.scale(1,1,1.7);g.translate(s*.31,H+.055,z);A.tint(g,s<0?[1,0,0]:[0,1,0],.1,0);gs.push(g)}gs.push(A.box(1.16,.035,.2,0,H+.005,z,[0,0,0],.4),A.box(.16,.1,.18,0,H+.05,z,[0,0,0],.4));return A.merge(gs)}
 export class Fuhrpark{
